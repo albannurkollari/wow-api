@@ -1,5 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
+
 import dotenv from "dotenv";
+
+import { readIfExists } from "./files.ts";
 
 export type Env = Record<string, string | undefined>;
 
@@ -33,11 +36,7 @@ export const setEnvValue = (text: string, key: string, value: string) => {
 
 /** Saves one value to the file, leaving every other line exactly as written. */
 export const saveEnvValue = async (key: string, value: string, filePath = ENV_FILE) => {
-  // Only a missing file counts as empty; any other read error must not lead to an overwrite.
-  const text = await readFile(filePath, "utf-8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return "";
-    throw error;
-  });
+  const text = (await readIfExists(filePath)) ?? "";
 
   await writeFile(filePath, setEnvValue(text, key, value), "utf-8");
 };
