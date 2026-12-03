@@ -46,13 +46,14 @@ export const createNotifiers = (
     });
 
 export const notifyAll = async (notifiers: Notifier[], report: Report) => {
-  const results = await Promise.allSettled(
-    notifiers.map((notifier) => notifier.send(report(notifier.detail))),
+  const failures = await Promise.all(
+    notifiers.map((notifier) =>
+      notifier.send(report(notifier.detail)).then(
+        () => [],
+        (error: unknown) => [{ notifier: notifier.name, error }],
+      ),
+    ),
   );
 
-  return results.flatMap((result, index) =>
-    result.status === "rejected"
-      ? [{ notifier: notifiers[index].name, error: result.reason as unknown }]
-      : [],
-  );
+  return failures.flat();
 };

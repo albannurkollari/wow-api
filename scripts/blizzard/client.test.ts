@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { nthCall } from "../mock.fixture.ts";
 import {
   SNAPSHOT_TIMES,
   createFakeFetch,
@@ -16,7 +17,7 @@ const setup = (...responses: Response[]) => {
   const client = createBlizzardClient({ tokens, limiter, fetch, log });
 
   const requestAt = (index: number) => {
-    const [url, init] = fetch.mock.calls[index];
+    const [url, init] = nthCall(fetch, index);
     return { url: (url as URL).href, headers: init?.headers as Record<string, string> };
   };
 

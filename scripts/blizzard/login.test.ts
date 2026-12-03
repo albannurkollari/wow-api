@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { nthCall } from "../mock.fixture.ts";
 import { buildTokenResponse, createFakeFetch } from "./api.fixture.ts";
 import { exchangeCode, listenForCode, loginUrl } from "./login.ts";
 
@@ -31,7 +32,7 @@ describe("exchangeCode", () => {
     );
 
     expect(token).toBe("player-token");
-    const [, init] = fetch.mock.calls[0];
+    const [, init] = nthCall(fetch);
     expect(init?.headers).toMatchObject({ authorization: `Basic ${btoa("id:secret")}` });
     expect(Object.fromEntries(new URLSearchParams(init?.body as string))).toEqual({
       grant_type: "authorization_code",

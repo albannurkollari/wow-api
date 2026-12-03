@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SNAPSHOT_TIMES, createFakeClient } from "../blizzard/api.fixture.ts";
 import { useFakeClock } from "../clock.fixture.ts";
+import { firstCallOrder, nthCall } from "../mock.fixture.ts";
 import {
   CONNECTED_REALMS,
   COPPER,
@@ -37,7 +38,7 @@ const setup = (watchlist: WatchedItem[] = [WATCHED.spellthread]) => {
   const { client, get, queue } = createFakeClient();
   const notify = vi.fn<(report: Report) => Promise<void>>(async () => {});
   /** The nth report sent, told at the given detail. */
-  const sent = (index: number, detail: Detail = "verbose") => notify.mock.calls[index][0](detail);
+  const sent = (index: number, detail: Detail = "verbose") => nthCall(notify, index)[0](detail);
   const log = vi.fn<(message: string) => void>();
   const onSnapshot = vi.fn<(lastModified: string | undefined) => Promise<void>>(async () => {});
   const onSweep = vi.fn<
@@ -107,9 +108,7 @@ describe("createAuctionWatcher", () => {
         cheapest: expect.objectContaining({ auctionId: 1 }),
       }),
     ]);
-    expect(history.recordedLowsOf.mock.invocationCallOrder[0]).toBeLessThan(
-      history.record.mock.invocationCallOrder[0],
-    );
+    expect(firstCallOrder(history.recordedLowsOf)).toBeLessThan(firstCallOrder(history.record));
   });
 
   it("still alerts when the lows can't be recorded", async () => {
@@ -168,7 +167,7 @@ describe("createAuctionWatcher", () => {
 
     expect(onSnapshot).toHaveBeenCalledTimes(1);
     expect(onSnapshot).toHaveBeenCalledWith(SNAPSHOT_TIMES.current);
-    expect(onSnapshot.mock.invocationCallOrder[0]).toBeLessThan(get.mock.invocationCallOrder[1]);
+    expect(firstCallOrder(onSnapshot)).toBeLessThan(get.mock.invocationCallOrder[1] ?? 0);
   });
 
   /** Two snapshots on Blackrock, the second holding `next`; Dentarg stays empty. */
@@ -207,7 +206,7 @@ describe("createAuctionWatcher", () => {
     );
 
     expect(watch.notify).toHaveBeenCalledTimes(2);
-    expect(watch.sent(1).sections[0].lines).toEqual([
+    expect(watch.sent(1).sections[0]?.lines).toEqual([
       {
         text: "Sunfire Silk Spellthread",
         url: SPELLTHREAD_URL,
@@ -224,7 +223,7 @@ describe("createAuctionWatcher", () => {
 
     await watcher.check();
 
-    expect(sent(0, "thin").sections[0].lines).toEqual([
+    expect(sent(0, "thin").sections[0]?.lines).toEqual([
       {
         bullet: "⭐",
         prefix: "🆕",

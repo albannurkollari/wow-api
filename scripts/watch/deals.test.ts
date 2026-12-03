@@ -80,7 +80,7 @@ describe("summarizeMarkets", () => {
     const [market] = summarizeMarkets([WATCHED.spellthread], listings, recordedLowsOf);
 
     expect(recordedLowsOf).toHaveBeenCalledWith(ITEMS.spellthread);
-    expect(market.usual).toEqual({ price: 9000, basis: "recorded", count: MIN_RECORDED_LOWS });
+    expect(market?.usual).toEqual({ price: 9000, basis: "recorded", count: MIN_RECORDED_LOWS });
   });
 
   it("keeps the item's lowest recorded price, even before there are enough for the usual price", () => {
@@ -90,8 +90,8 @@ describe("summarizeMarkets", () => {
       (itemId) => (itemId === ITEMS.spellthread ? [3000, 1500, 4000] : []),
     );
 
-    expect(spellthread.lowestRecorded).toBe(1500);
-    expect(mycobloom.lowestRecorded).toBeUndefined();
+    expect(spellthread?.lowestRecorded).toBe(1500);
+    expect(mycobloom?.lowestRecorded).toBeUndefined();
   });
 });
 

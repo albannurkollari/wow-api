@@ -170,7 +170,7 @@ const startQueries = async () => {
         console.log(`--> Fetching prices across all EU servers for item:\n ${item.name}!\n`);
       });
       const itemsPrices = {} as Record<string, (RealmsBuyoutPrice & { id: number })[]>;
-      const auctionRealms = IS_COMMODITY ? [CONNECTED_REALMS[0]] : CONNECTED_REALMS;
+      const auctionRealms = IS_COMMODITY ? CONNECTED_REALMS.slice(0, 1) : CONNECTED_REALMS;
       const auctionsData = await Promise.all(auctionRealms.map(getAllAuctions));
 
       auctionsData.forEach(({ id, auctions, realms }) => {
@@ -178,12 +178,10 @@ const startQueries = async () => {
           try {
             const auction = grabCheapestItemFromAuctions(auctions, item.id as number);
 
-            if (!itemsPrices[item.id]) {
-              itemsPrices[item.id] = [];
-            }
+            const prices = (itemsPrices[item.id] ??= []);
 
             if (auction?.buyout) {
-              itemsPrices[item.id].push({ id, buyout: auction.buyout / 10000, realms });
+              prices.push({ id, buyout: auction.buyout / 10000, realms });
             }
           } catch (error) {
             console.error("Error parsing auction item!");
@@ -207,9 +205,10 @@ const startQueries = async () => {
           );
         }
 
-        if (!item.length) continue;
+        const [first] = item.sort((a, b) => a.buyout - b.buyout);
+        if (!first) continue;
 
-        const [{ id: _crId, ...cheapest }] = item.sort((a, b) => a.buyout - b.buyout);
+        const { id: _crId, ...cheapest } = first;
         const allServerPrices = item.reduce(
           (acc, { id, ...rest }) => ({ ...acc, [id]: rest }),
           {} as Record<string, RealmsBuyoutPrice>,

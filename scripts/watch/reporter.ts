@@ -43,7 +43,10 @@ const placeOf = ({ connectedRealmId, realms: slugs }: AuctionSource, realms: Nam
     (slug) => realms.get(slug) ?? { name: capitalCase(slug), russian: false },
   );
   // Russian realms are the hardest to find in the game's realm list.
-  return named.find(({ russian }) => !russian) ?? named[0];
+  return (
+    named.find(({ russian }) => !russian) ??
+    named[0] ?? { name: `Connected realm ${connectedRealmId}`, russian: false }
+  );
 };
 
 // Marks single out listings far under their usual price, whatever made them worth reporting.
@@ -55,6 +58,10 @@ const MARKS = [
 const BULLETS: Record<Importance, string | undefined> = { 3: "⭐", 2: undefined, 1: "◦" };
 
 type Offer = { deal: Listing; place: Realm; market?: ItemMarket; isNew?: boolean };
+
+/** Map.groupBy never makes an empty group, so each has a first item. */
+const groupsOf = <T, K>(items: readonly T[], keyOf: (item: T) => K) =>
+  [...Map.groupBy(items, keyOf).values()] as [T, ...T[]][];
 
 const cheaperFirst = (a: Offer, b: Offer) =>
   a.deal.price - b.deal.price || Number(a.place.russian) - Number(b.place.russian);
@@ -181,8 +188,8 @@ export const createReporter = (names: Names) => ({
       market: marketOf.get(deal.itemId),
       isNew: freshItems.has(deal.itemId),
     }));
-    const cheapest = [...Map.groupBy(offers, ({ deal }) => deal.itemId).values()].map(
-      (itemOffers) => itemOffers.toSorted(cheaperFirst)[0],
+    const cheapest = groupsOf(offers, ({ deal }) => deal.itemId).map((itemOffers) =>
+      itemOffers.reduce((best, offer) => (cheaperFirst(offer, best) < 0 ? offer : best)),
     );
     const byGroup = [
       ...Map.groupBy(cheapest, ({ market }) => market?.item.group ?? NO_GROUP),
@@ -227,27 +234,30 @@ export const createReporter = (names: Names) => ({
     const overUsual = cheapest.length - buys.length;
     const priceOf = ({ deal }: Offer) => deal.price;
     // The realm saving the most gold in all first, so many fair deals can outweigh one good one.
-    const places = [...Map.groupBy(buys, ({ deal }) => deal.connectedRealmId).values()].toSorted(
+    const places = groupsOf(buys, ({ deal }) => deal.connectedRealmId).toSorted(
       (a, b) => sumOf(b, savingOf) - sumOf(a, savingOf) || sumOf(a, priceOf) - sumOf(b, priceOf),
     );
 
     return () => ({
       title: `🧭 Where to buy · ${plural(buys.length, "recipe")} on ${plural(places.length, "realm")}`,
-      sections: places.map((placeOffers) => ({
-        heading: [
-          charactersAt(placeOffers[0])
-            ? `🏠 ${placeOffers[0].place.name} (${plural(charactersAt(placeOffers[0]), "character")})`
-            : placeOffers[0].place.name,
-          plural(placeOffers.length, "recipe"),
-          formatPrice(sumOf(placeOffers, priceOf)),
-          describeSaving(sumOf(placeOffers, savingOf)),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        lines: placeOffers
-          .toSorted(bestDealFirst)
-          .map((offer) => describeOfferThere(offer, names.items)),
-      })),
+      sections: places.map((placeOffers) => {
+        const [{ place }] = placeOffers;
+        const characters = charactersAt(placeOffers[0]);
+
+        return {
+          heading: [
+            characters ? `🏠 ${place.name} (${plural(characters, "character")})` : place.name,
+            plural(placeOffers.length, "recipe"),
+            formatPrice(sumOf(placeOffers, priceOf)),
+            describeSaving(sumOf(placeOffers, savingOf)),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          lines: placeOffers
+            .toSorted(bestDealFirst)
+            .map((offer) => describeOfferThere(offer, names.items)),
+        };
+      }),
       footer: [
         overUsual && `${plural(overUsual, "recipe")} left out, over the usual price everywhere`,
         CREDIT,

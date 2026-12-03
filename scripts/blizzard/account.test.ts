@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { nthCall } from "../mock.fixture.ts";
 import { fetchAccounts } from "./account.ts";
 import { createFakeFetch } from "./api.fixture.ts";
 
@@ -40,7 +41,7 @@ describe("fetchAccounts", () => {
       },
       { id: 12, characters: [] },
     ]);
-    const [url, init] = fetch.mock.calls[0];
+    const [url, init] = nthCall(fetch);
     expect((url as URL).href).toBe(
       "https://eu.api.blizzard.com/profile/user/wow?namespace=profile-eu&locale=en_GB",
     );

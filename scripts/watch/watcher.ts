@@ -56,6 +56,7 @@ export const createAuctionWatcher = ({
   ];
   // Every connected realm gets a new snapshot at the same moment, so one of them is enough to watch.
   const [sentinel, ...others] = sources;
+  if (!sentinel) throw new Error("The watchlist has nothing to watch");
   const tracker = createDealTracker();
   let lastSnapshot: string | undefined;
   let lastSweepAt = Number.NEGATIVE_INFINITY;
@@ -67,19 +68,19 @@ export const createAuctionWatcher = ({
     findListings(auctions, source.itemIds, source);
 
   const sweepOthers = async (): Promise<Listing[]> => {
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       others.map(async (source) => {
-        const response = await fetchAuctions(source);
-        return response.status === 200 ? listingsIn(source, response.data.auctions) : [];
+        try {
+          const response = await fetchAuctions(source);
+          return response.status === 200 ? listingsIn(source, response.data.auctions) : [];
+        } catch (error) {
+          log(`⚠️ Skipped ${source.path}: ${String(error)}`);
+          return [];
+        }
       }),
     );
 
-    return results.flatMap((result, index) => {
-      if (result.status === "fulfilled") return result.value;
-
-      log(`⚠️ Skipped ${others[index].path}: ${String(result.reason)}`);
-      return [];
-    });
+    return results.flat();
   };
 
   return {

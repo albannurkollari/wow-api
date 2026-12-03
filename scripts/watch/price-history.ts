@@ -22,7 +22,7 @@ export const loadPriceHistory = async (filePath: string) => {
   };
 
   for (const row of content?.split("\n").slice(1) ?? []) {
-    const [, itemId, auctionId, price] = row.split(",").map(Number);
+    const [, itemId = NaN, auctionId = NaN, price = NaN] = row.split(",").map(Number);
     if ([itemId, auctionId, price].every(Number.isFinite)) remember(itemId, auctionId, price);
   }
 

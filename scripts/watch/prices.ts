@@ -17,7 +17,9 @@ export const median = (prices: readonly number[]) => {
   const sorted = prices.toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
 
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  // Both exist, since the list isn't empty.
+  const upper = sorted[middle]!;
+  return sorted.length % 2 ? upper : (sorted[middle - 1]! + upper) / 2;
 };
 
 export const findUsualPrice = (

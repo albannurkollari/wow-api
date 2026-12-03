@@ -5,7 +5,7 @@ import { getData } from "./client.ts";
 export type Realm = { name: string; russian: boolean };
 
 type RealmSearch = {
-  results: { data: { slug: string; locale: string; name: Record<string, string> } }[];
+  results: { data: { slug: string; locale: string; name: Record<"en_GB" | "ru_RU", string> } }[];
 };
 
 /** Every realm of the region by slug. The game lists Russian realms in Cyrillic only, so theirs carry both names. */

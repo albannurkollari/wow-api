@@ -46,7 +46,7 @@ const reportDeals = (
 ) => createReporter(names).prices(listings, markets, fresh)?.(detail);
 
 const firstLines = (deals: readonly Listing[], options?: Parameters<typeof reportDeals>[1]) =>
-  reportDeals(deals, options)?.sections[0].lines ?? [];
+  reportDeals(deals, options)?.sections[0]?.lines ?? [];
 
 const MIXED_DEALS = [
   buildListing({ auctionId: 1 }),
@@ -64,7 +64,7 @@ const MIXED_DEALS = [
 
 describe("createReporter().prices", () => {
   it("lists every item's cheapest price, not only the new ones, and marks the new", () => {
-    const alert = reportDeals(MIXED_DEALS, { detail: "thin", fresh: [MIXED_DEALS[0]] });
+    const alert = reportDeals(MIXED_DEALS, { detail: "thin", fresh: MIXED_DEALS.slice(0, 1) });
 
     expect(alert?.title).toBe("🔔 1 new · 3 items");
     expect(alert?.sections.flatMap(({ lines }) => lines)).toEqual([
@@ -123,7 +123,7 @@ describe("createReporter().prices", () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "thin" });
 
     expect(alert?.sections.map(({ heading }) => heading)).toEqual(["Herbalism", "Tailoring"]);
-    expect(alert?.sections[1].lines).toEqual([
+    expect(alert?.sections[1]?.lines).toEqual([
       {
         text: "Sunfire Silk Spellthread",
         url: wowheadUrl(ITEMS.spellthread),
@@ -137,7 +137,7 @@ describe("createReporter().prices", () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "normal" });
 
     expect(alert?.sections.map(({ heading }) => heading)).toEqual(["Herbalism", "Tailoring"]);
-    expect(alert?.sections[1].lines[0]).toEqual({
+    expect(alert?.sections[1]?.lines[0]).toEqual({
       prefix: "🔥",
       text: "Sunfire Silk Spellthread",
       url: wowheadUrl(ITEMS.spellthread),
@@ -235,7 +235,7 @@ describe("createReporter().prices", () => {
       buildListing({ auctionId: 2, price: 2000 }),
     ]);
 
-    expect(alert?.sections[0].lines).toEqual([
+    expect(alert?.sections[0]?.lines).toEqual([
       expect.objectContaining({ suffix: " · Blackrock · **2,000g −66%** (M: 6,000g, L: 1,800g)" }),
     ]);
   });
@@ -327,7 +327,7 @@ describe("createReporter().whereToBuy", () => {
       "Dentarg · 1 recipe · 3,000g · saves 3,000g",
       "Blackrock · 2 recipes · 1,200g · saves 1,600g",
     ]);
-    expect(lines.sections[1].lines).toEqual([
+    expect(lines.sections[1]?.lines).toEqual([
       expect.objectContaining({ suffix: " · **100g −90%** (saves 900g)" }),
       expect.objectContaining({ suffix: " · **1,100g −38%** (saves 700g)" }),
     ]);

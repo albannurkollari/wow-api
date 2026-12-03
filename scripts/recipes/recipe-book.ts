@@ -5,7 +5,8 @@ import { getData } from "../blizzard/client.ts";
 import { professionsPath } from "./characters.ts";
 
 type Ref = { id: number; name: string };
-type Localized = Record<string, string>;
+// Search results carry every locale, so English is always there.
+type Localized = Record<"en_GB", string>;
 type Profile = {
   primaries?: { profession: Ref; tiers?: { tier: Ref; known_recipes?: Ref[] }[] }[];
   secondaries?: Profile["primaries"];
@@ -74,8 +75,9 @@ export const createRecipeBook = (
         })),
       );
 
-      if (results.length < pageSize) return items;
-      fromId = results[results.length - 1].data.id + 1;
+      const last = results.at(-1);
+      if (!last || results.length < pageSize) return items;
+      fromId = last.data.id + 1;
     }
   };
   let catalogue: Promise<CatalogueItem[]> | undefined;

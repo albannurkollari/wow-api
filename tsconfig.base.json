@@ -15,6 +15,9 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
 
+    /* Safety: an index may miss */
+    "noUncheckedIndexedAccess": true,
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,

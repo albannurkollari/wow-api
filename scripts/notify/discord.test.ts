@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { nthCall } from "../mock.fixture.ts";
 import { LINKED_ALERT, MARKED_ALERT, SAMPLE_ALERT, SECTIONED_ALERT } from "./alert.fixture.ts";
 import { createDiscordNotifier } from "./discord.ts";
 
@@ -9,7 +10,7 @@ const BARE_ALERT = { title: "Title", sections: [] };
 const setup = (response = new Response(null, { status: 204 })) => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => response);
   const notifier = createDiscordNotifier({ webhookUrl: WEBHOOK_URL, fetch });
-  const sentBody = () => JSON.parse(fetch.mock.calls[0][1]?.body as string);
+  const sentBody = () => JSON.parse(nthCall(fetch)[1]?.body as string);
 
   return { notifier, fetch, sentBody };
 };
@@ -20,7 +21,7 @@ describe("createDiscordNotifier", () => {
 
     await notifier.send(SAMPLE_ALERT);
 
-    expect(fetch.mock.calls[0][0]).toBe(WEBHOOK_URL);
+    expect(nthCall(fetch)[0]).toBe(WEBHOOK_URL);
     expect(sentBody()).toEqual({
       username: "AH Watch",
       embeds: [{ title: "Title", description: "• one\n• two", footer: { text: "Footer" } }],

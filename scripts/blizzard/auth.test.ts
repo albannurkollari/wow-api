@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { useFakeClock } from "../clock.fixture.ts";
+import { nthCall } from "../mock.fixture.ts";
 import { buildTokenResponse, createFakeFetch } from "./api.fixture.ts";
 import { createTokenProvider } from "./auth.ts";
 
@@ -15,7 +16,7 @@ describe("createTokenProvider", () => {
 
     expect(await createProvider(fetch).get()).toBe("first");
 
-    const [, init] = fetch.mock.calls[0];
+    const [, init] = nthCall(fetch);
     expect(init?.headers).toMatchObject({ authorization: `Basic ${btoa("id:secret")}` });
     expect(init?.body).toBe("grant_type=client_credentials");
   });
