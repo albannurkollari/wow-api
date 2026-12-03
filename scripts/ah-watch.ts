@@ -1,13 +1,16 @@
+import type { Report } from "./notify/types.ts";
+
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CONNECTED_REALMS } from "../src/constants/servers.ts";
-import { createTokenProvider } from "./blizzard/auth.ts";
-import { createBlizzardClient } from "./blizzard/client.ts";
-import { createRateLimiter } from "./blizzard/rate-limiter.ts";
-import { ENV_FILE, loadEnv, requireEnv, saveEnvValue } from "./env-file.ts";
+import { fetchRealms } from "./blizzard/realms.ts";
+import { createClientFromEnv } from "./blizzard/setup.ts";
+import { loadEnv } from "./env-file.ts";
 import { createNotifiers, notifyAll } from "./notify/registry.ts";
-import type { Alert } from "./notify/types.ts";
-import { formatGold } from "./report.ts";
+import { loadItemNames } from "./watch/item-names.ts";
+import { saveLastSweep } from "./watch/last-sweep.ts";
+import { loadPriceHistory } from "./watch/price-history.ts";
+import { createReporter } from "./watch/reporter.ts";
 import { createSnapshotLog } from "./watch/snapshot-log.ts";
 import { createAuctionWatcher } from "./watch/watcher.ts";
 import { loadWatchlist } from "./watch/watchlist.ts";
@@ -21,63 +24,59 @@ const pollMs = Math.max(MIN_POLL_SECONDS, Number(env.POLL_INTERVAL_SECONDS) || 6
 const log = (message: string) =>
   console.log(`[${new Date().toLocaleTimeString("en-GB")}] ${message}`);
 
-const tokens = createTokenProvider({
-  clientId: requireEnv(env, "CLIENT_ID"),
-  clientSecret: requireEnv(env, "CLIENT_SECRET"),
-  log,
-  // pnpm query reads the token from .env.local, so keep it fresh there.
-  onRenew: (token) =>
-    saveEnvValue("CURRENT_ACCESS_TOKEN", token).then(
-      () => log(`🔑 Saved the new access token to ${ENV_FILE}`),
-      (error: unknown) => console.error("⚠️ Could not save the access token:", error),
-    ),
-});
-// Far below Blizzard's 100 per second, see docs/blizzard-api-limits.md.
-const limiter = createRateLimiter({ maxPerSecond: 5, maxConcurrent: 4 });
-const client = createBlizzardClient({ tokens, limiter, log });
+const client = createClientFromEnv(env, log);
 const notifiers = createNotifiers(env.NOTIFIERS ?? "console", env);
 const watchlist = await loadWatchlist(env.WATCHLIST ?? "watchlist.json");
 
-const notify = async (alert: Alert) => {
-  for (const { notifier, error } of await notifyAll(notifiers, alert)) {
+const notify = async (report: Report) => {
+  for (const { notifier, error } of await notifyAll(notifiers, report)) {
     console.error(`⚠️ ${notifier} could not deliver the alert:`, error);
   }
 };
 
-const itemNames = new Map(
-  await Promise.all(
-    watchlist.map(async ({ id }) => {
-      const response = await client.get<{ name: string }>(`/item/${id}`, { namespace: "static" });
-      return [id, response.status === 200 ? response.data.name : `Item ${id}`] as const;
-    }),
-  ),
-);
-const watched = watchlist.map(
-  ({ id, maxPrice }) => `${itemNames.get(id)} at ≤ ${formatGold(maxPrice)}`,
-);
+const itemNames = await loadItemNames(client, watchlist, env.ITEM_NAMES ?? "item-names.json", log);
+// Without them, alerts fall back to each realm's slug.
+const realms = await fetchRealms(client).catch((error: unknown) => {
+  console.error("⚠️ Could not fetch the realm names:", error);
+  return new Map();
+});
+const reporter = createReporter({ items: itemNames, realms });
+const history = await loadPriceHistory(env.PRICE_LOG ?? "lowest-prices.csv");
 const logSnapshot = createSnapshotLog(env.SNAPSHOT_LOG ?? "snapshots.csv");
+const lastSweepPath = env.LAST_SWEEP ?? "last-sweep.json";
 const watcher = createAuctionWatcher({
   client,
   watchlist,
   connectedRealms: CONNECTED_REALMS,
-  itemNames,
+  reporter,
   notify,
+  history,
   log,
   onSnapshot: (lastModified) =>
     logSnapshot(lastModified).catch((error: unknown) =>
       console.error("⚠️ Could not log the snapshot:", error),
     ),
+  // pnpm ah-where reads it back, with the names, so it needs no API calls.
+  onSweep: (listings, lastModified) => {
+    const slugs = new Set(listings.flatMap(({ realms: slugs }) => slugs));
+    return saveLastSweep(lastSweepPath, {
+      sweptAt: new Date().toISOString(),
+      lastModified,
+      listings: [...listings],
+      names: {
+        items: [...itemNames],
+        realms: [...realms].filter(([slug]) => slugs.has(slug)),
+      },
+    });
+  },
 });
 
-console.log(
-  `👀 Watching via ${notifiers.map(({ name }) => name).join(", ")}:\n ${watched.join("\n ")}`,
-);
+console.log(`📣 Alerts go to ${notifiers.map(({ name }) => name).join(", ")}`);
+await notify(reporter.watching(watchlist));
 
 if (once) {
   await watcher.check();
 } else {
-  await notify({ title: "👀 Auction watch started", lines: watched });
-
   const stop = new AbortController();
   process.once("SIGINT", () => stop.abort());
 

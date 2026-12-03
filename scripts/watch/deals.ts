@@ -1,4 +1,8 @@
+import type { UsualPrice } from "./prices.ts";
 import type { WatchedItem } from "./watchlist.ts";
+
+import { findUsualPrice } from "./prices.ts";
+import { DEFAULT_IMPORTANCE } from "./watchlist.ts";
 
 export type Auction = {
   id: number;
@@ -11,7 +15,8 @@ export type Auction = {
 
 export type AuctionSource = { connectedRealmId?: number; realms: readonly string[] };
 
-export type Deal = AuctionSource & {
+/** One listing of a watched item, wherever it is up. */
+export type Listing = AuctionSource & {
   auctionId: number;
   itemId: number;
   /** In gold, per item. */
@@ -30,40 +35,80 @@ const pricePerItem = ({ buyout, unit_price, quantity }: Auction) => {
   if (buyout !== undefined) return buyout / quantity;
 };
 
-export const findDeals = (
+export const findListings = (
   auctions: readonly Auction[],
-  watchlist: readonly WatchedItem[],
+  itemIds: ReadonlySet<number>,
   source: AuctionSource,
-): Deal[] => {
-  const maxPrices = new Map(watchlist.map(({ id, maxPrice }) => [id, maxPrice]));
-
-  return auctions.flatMap((auction) => {
-    const maxPrice = maxPrices.get(auction.item.id);
+): Listing[] =>
+  auctions.flatMap((auction) => {
     const copper = pricePerItem(auction);
-    if (maxPrice === undefined || copper === undefined) return [];
-
-    const price = copper / COPPER_PER_GOLD;
-    if (price > maxPrice) return [];
+    if (!itemIds.has(auction.item.id) || copper === undefined) return [];
 
     return [
       {
         ...source,
         auctionId: auction.id,
         itemId: auction.item.id,
-        price,
+        price: copper / COPPER_PER_GOLD,
         quantity: auction.quantity,
         timeLeft: auction.time_left,
       },
     ];
   });
+
+/** A watched item across every auction house in one snapshot. */
+export type ItemMarket = {
+  item: WatchedItem;
+  listings: Listing[];
+  cheapest?: Listing;
+  usual?: UsualPrice;
+  /** The cheapest of our recorded lows, in gold per item. */
+  lowestRecorded?: number;
 };
+
+export const summarizeMarkets = (
+  watchlist: readonly WatchedItem[],
+  listings: readonly Listing[],
+  recordedLowsOf: (itemId: number) => readonly number[],
+): ItemMarket[] =>
+  watchlist.map((item) => {
+    const own = listings.filter(({ itemId }) => itemId === item.id);
+    const cheapest = own.reduce<Listing | undefined>(
+      (low, listing) => (low && low.price <= listing.price ? low : listing),
+      undefined,
+    );
+    const recordedLows = recordedLowsOf(item.id);
+    const usual = findUsualPrice(
+      recordedLows,
+      own.map(({ price }) => price),
+    );
+    const lowestRecorded = recordedLows.length ? Math.min(...recordedLows) : undefined;
+
+    return { item, listings: own, cheapest, usual, lowestRecorded };
+  });
+
+/**
+ * A hunted recipe (medium importance or more) is worth knowing about at any price, so its cheapest
+ * listing is reported. A low-importance one, easy to get some other way, only at its discount
+ * under its usual price.
+ */
+export const findReportable = (markets: readonly ItemMarket[]) =>
+  markets.flatMap(
+    ({ item: { discount, importance = DEFAULT_IMPORTANCE }, listings, cheapest, usual }) => {
+      if (importance > 1) return cheapest ? [cheapest] : [];
+      if (!usual) return [];
+
+      const buyAt = (usual.price * (100 - discount)) / 100;
+      return listings.filter(({ price }) => price <= buyAt);
+    },
+  );
 
 /** Remembers reported auctions so a listing that survives several snapshots is reported once. */
 export const createDealTracker = () => {
   const lastSeenAt = new Map<number, number>();
 
   return {
-    takeFresh: (deals: readonly Deal[]) => {
+    takeFresh: (deals: readonly Listing[]) => {
       const now = Date.now();
       const fresh = deals.filter(({ auctionId }) => !lastSeenAt.has(auctionId));
 

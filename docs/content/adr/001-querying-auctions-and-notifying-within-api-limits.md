@@ -14,7 +14,7 @@ Accepted (2026-11-15).
 
 ## Context
 
-We want to buy specific items, such as Pattern: Sunfire Silk Spellthread, below a price we choose, on any EU realm.
+We want to buy specific items, such as Pattern: Sunfire Silk Spellthread, well below their usual price, on any EU realm.
 
 - The Blizzard API doesn't show the auction house live. It publishes a snapshot of every auction house about once an hour, so a listing can sell before we ever see it. On 2026-11-15 a Spellthread listed at 2,000 gold on Blackrock had vanished by the next snapshot, while the cheapest one in game was about 70,000 gold.
 - Cheap listings sell fast, so a lead is only useful if it reaches us within minutes, wherever we are.
@@ -26,13 +26,14 @@ We want to buy specific items, such as Pattern: Sunfire Silk Spellthread, below 
 
 We will run a watcher on our own machine that waits for each new snapshot, checks it against a personal watchlist, and pushes what it finds to our phones.
 
-1. **We watch a short, personal list.** `watchlist.json` names each item, the most we'd pay per item in gold, and whether it sells on the commodity market.
+1. **We watch a short, personal list.** `watchlist.json` names each item and whether it sells on the commodity market. An item can also set how far under its usual price a listing must be (30 % by default), the most we'd pay in gold, and its importance to us (1 to 3).
 2. **We ask whether a new snapshot exists, not for the data.** Once a minute (`POLL_INTERVAL_SECONDS`, never under 30 seconds) the watcher sends one conditional request for a single realm. Until Blizzard publishes, the answer is an empty `304`.
 3. **We read every auction house only when a new snapshot is out.** Then it downloads each EU connected realm once, plus the commodity market when the list includes commodities. It never does this more than once every 10 minutes.
 4. **We stay at about 0.4 % of the hourly limit.** That comes to about 155 requests per hour. The watcher sends at most 5 requests per second and keeps at most 4 in flight. After a `429` it waits as long as Blizzard asks (or a minute) and halves its pace.
-5. **The watcher notifies about each listing once, in one message per snapshot.** The message groups listings at or under the price by item and realm, cheapest first. The watcher remembers which listings it has reported for 48 hours, the longest an auction can run. Each message credits Blizzard as the source of the data (Terms of Use 2.13).
-6. **Any number of receivers, Discord first.** Every receiver takes the same alert. Discord gets it through a channel webhook, and the Discord app turns it into a phone push notification. The console is the default receiver. `NOTIFIERS` lists the active ones, and adding a receiver such as SMS or WhatsApp doesn't change the watcher.
-7. **The keys stay with us.** The client ID, client secret and webhook URL live in `.env.local`, which git ignores (Terms of Use 2.12).
+5. **We judge a good buy against the item's usual price, from our own records.** Each snapshot, the watcher records each item's cheapest listing in the region in `lowest-prices.csv`, once per auction, so a low that stays up for two days counts once. Once an item has 10 recorded lows, its usual price is their median; until then, it's the median of its current listings. A median ignores a fluke at either end, which an average doesn't. Recipes of medium or high importance are hunted: their new cheapest listing is reported at any price, since an expensive, stable recipe rarely falls 30 % under the floor of its own market. A low-importance item, easy to get some other way, is reported only at its discount or more under its usual price. A price cap (`maxPrice`) used to hold listings back as well; it was dropped because it hid the recipes worth hunting. On start, the watcher sends the list of watched items, linked to Wowhead.
+6. **The watcher notifies about each listing once, in one message per profession.** Each line shows a recipe's cheapest realm, its price and its discount from the usual price, the usual price and the lowest recorded price, in whole gold. The percentage spares us the sum, and 🔥 at 50 % under and 🔥🔥 at 70 % under pick out the rarest deals. We measure against the median, not the highest price, because some realms list far above the rest. The more important recipes come first, then the cheaper; on a price tie, a non-Russian realm wins, since Russian realms are hard to find in the game's list. A last message counts how many of those lines name each realm, most first, because one character made there can buy them all. Russian realms appear under their Cyrillic name, as the game shows them. The watcher remembers which listings it has reported for 48 hours, the longest an auction can run. Each message credits Blizzard as the source of the data (Terms of Use 2.13).
+7. **Any number of receivers, Discord first.** Every receiver takes the same alert. Discord gets it through a channel webhook, and the Discord app turns it into a phone push notification. The console is the default receiver. `NOTIFIERS` lists the active ones, and adding a receiver such as SMS or WhatsApp doesn't change the watcher.
+8. **The keys stay with us.** The client ID, client secret and webhook URL live in `.env.local`, which git ignores (Terms of Use 2.12).
 
 ### The flow, start to finish
 
@@ -44,18 +45,21 @@ flowchart TD
     start([Start]) --> load["Load keys from .env.local<br/>and items from watchlist.json"]
     load --> token["Get an access token"]
     token --> names["Look up item names"]
-    names --> hello["Tell every receiver:<br/>watch started"]
-    hello --> due{"Swept less than<br/>10 min ago?"}
+    names --> watching["Send the watched items"]
+    watching --> lows["Load the recorded lows"]
+    lows --> due{"Swept less than<br/>10 min ago?"}
     due -- yes --> w1(["↺ Wait 60 s"])
     due -- no --> ask["Ask one realm: anything<br/>new since the last snapshot?"]
     ask --> fresh{"New snapshot?"}
     fresh -- "no (304)" --> w2(["↺ Wait 60 s"])
     fresh -- yes --> sweep["Read the other ~91 realms<br/>and the commodity market"]
-    sweep --> deals{"Listings at or<br/>under your price?"}
+    sweep --> usual["Usual price per item: median of<br/>recorded lows, or of today's listings"]
+    usual --> record["Record each item's<br/>new cheapest listing"]
+    record --> deals{"Listings the discount or more<br/>under the usual price?"}
     deals -- no --> w3(["↺ Wait 60 s"])
     deals -- yes --> seen{"Reported<br/>before?"}
     seen -- "all of them" --> w4(["↺ Wait 60 s"])
-    seen -- "some are new" --> alert["One alert: grouped by item and realm,<br/>cheapest first, crediting Blizzard"]
+    seen -- "some are new" --> alert["One alert per profession, then<br/>good buys per realm, crediting Blizzard"]
     alert --> send["Send to every receiver in NOTIFIERS"]
     send --> console["Console"]
     send --> w5(["↺ Wait 60 s"])
@@ -99,6 +103,8 @@ flowchart TD
 - **Download every auction house every minute.** Rejected. That's about 5,500 large requests per hour, 15 % of the limit, for data that changes once an hour.
 - **Download everything on a fixed hourly timer.** Rejected. Blizzard's publishing time drifts, so a fixed timer can see a snapshot up to an hour after it appears.
 - **Third-party price sites and in-game addons.** Rejected. They're built on the same hourly data or need the game running, and they don't push alerts for our own prices.
+- **A fixed price per item.** Replaced. Prices drift, so a fixed limit ended up too strict or too loose. It stays as an optional cap.
+- **The median of every listing in the region.** Rejected once we have our own records. A realm with many listings at one price would outweigh the rest, while the cheapest listing per snapshot is the price we could have bought at.
 - **A Discord bot instead of a webhook.** Rejected for now. A bot needs a token and a connection that stays open, and alerts only need to go one way.
 - **SMS or WhatsApp first.** Deferred. Both cost money per message and need an account with a provider, while Discord push notifications cost nothing. The receiver design leaves room for them.
 - **Host the watcher online.** Deferred. It would run around the clock, but our keys would live on someone else's machine, and it would cost money.
@@ -109,4 +115,4 @@ flowchart TD
 - Keeping reported listings across restarts.
 - Where the watcher runs around the clock.
 - Receivers beyond the console and Discord.
-- Price history or trends.
+- Dropping old recorded lows as prices drift over an expansion.

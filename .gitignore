@@ -31,3 +31,6 @@ coverage
 watchlist.json
 .vale/styles
 snapshots.csv
+lowest-prices.csv
+last-sweep.json
+item-names.json

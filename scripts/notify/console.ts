@@ -1,8 +1,18 @@
-import type { Notifier } from "./types.ts";
+import type { Detail, Notifier } from "./types.ts";
 
-export const createConsoleNotifier = (log: (message: string) => void = console.log): Notifier => ({
+import { toText } from "./lines.ts";
+
+export const createConsoleNotifier = (
+  detail: Detail = "normal",
+  log: (message: string) => void = console.log,
+  /** A line drawn above and below each section, to tell long ones apart. */
+  ruler?: string,
+): Notifier => ({
   name: "console",
-  send: async ({ title, lines, footer, time }) => {
-    log([title, ...lines, footer, time?.toLocaleString()].filter(Boolean).join("\n"));
+  detail,
+  send: async ({ title, sections, footer, time }) => {
+    const message = [title, toText(sections, undefined, ruler), footer, time?.toLocaleString()];
+    // A terminal can't show Discord's bold.
+    log(message.filter(Boolean).join("\n").replaceAll("**", ""));
   },
 });

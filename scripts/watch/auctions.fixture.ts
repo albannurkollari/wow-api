@@ -1,23 +1,47 @@
-import { SNAPSHOT_TIMES, buildOkResponse } from "../blizzard/api.fixture.ts";
-import type { Auction, Deal } from "./deals.ts";
+import type { Realm } from "../blizzard/realms.ts";
+import type { Auction, Listing } from "./deals.ts";
+import type { ItemName } from "./item-names.ts";
 import type { WatchedItem } from "./watchlist.ts";
+
+import { SNAPSHOT_TIMES, buildOkResponse } from "../blizzard/api.fixture.ts";
 
 export const ITEMS = { spellthread: 258123, mycobloom: 210796 } as const;
 
-export const ITEM_NAMES: ReadonlyMap<number, string> = new Map([
-  [ITEMS.spellthread, "Pattern: Sunfire Silk Spellthread"],
-  [ITEMS.mycobloom, "Mycobloom"],
+export const ITEM_NAMES: ReadonlyMap<number, ItemName> = new Map([
+  [
+    ITEMS.spellthread,
+    {
+      en: "Pattern: Sunfire Silk Spellthread",
+      ru: "Выкройка: чародейская шелковая нить солнечного огня",
+    },
+  ],
+  [ITEMS.mycobloom, { en: "Mycobloom" }],
 ]);
 
+export const REALMS: ReadonlyMap<string, Realm> = new Map([
+  ["blackrock", { name: "Blackrock", russian: false }],
+  ["dentarg", { name: "Dentarg", russian: false }],
+  ["tarren-mill", { name: "Tarren Mill", russian: false }],
+  ["gordunni", { name: "Гордунни (Gordunni)", russian: true }],
+]);
+
+export const NAMES = { items: ITEM_NAMES, realms: REALMS };
+
 export const WATCHED = {
-  spellthread: { id: ITEMS.spellthread, maxPrice: 30000, commodity: false },
-  mycobloom: { id: ITEMS.mycobloom, maxPrice: 15, commodity: true },
+  spellthread: {
+    id: ITEMS.spellthread,
+    note: "Pattern: Sunfire Silk Spellthread",
+    discount: 30,
+    commodity: false,
+  },
+  mycobloom: { id: ITEMS.mycobloom, discount: 30, commodity: true },
 } satisfies Record<string, WatchedItem>;
 
 /** Where a deal was found, in the shape deals carry it. */
 export const PLACES = {
   blackrock: { connectedRealmId: 581, realms: ["blackrock"] },
   dentargTarrenMill: { connectedRealmId: 1084, realms: ["dentarg", "tarren-mill"] },
+  gordunni: { connectedRealmId: 1602, realms: ["gordunni"] },
   commodityMarket: { connectedRealmId: undefined, realms: [] },
 };
 
@@ -27,9 +51,6 @@ export const CONNECTED_REALMS = [PLACES.blackrock, PLACES.dentargTarrenMill].map
 );
 
 /** Real Spellthread buyouts in copper, seen on Blackrock on 2026-11-15. */
-/** When an alert for the current snapshot goes out, 26 minutes after Blizzard published it. */
-export const ALERTED_AT = new Date("2026-11-15T10:48:12Z");
-
 export const COPPER = { bargain: 20_008_800, market: 699_989_100 } as const;
 
 export const buildAuction = (overrides: Partial<Auction> = {}): Auction => ({
@@ -40,7 +61,7 @@ export const buildAuction = (overrides: Partial<Auction> = {}): Auction => ({
   ...overrides,
 });
 
-export const buildDeal = (overrides: Partial<Deal> = {}): Deal => ({
+export const buildListing = (overrides: Partial<Listing> = {}): Listing => ({
   ...PLACES.blackrock,
   auctionId: 1,
   itemId: ITEMS.spellthread,

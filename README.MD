@@ -26,13 +26,25 @@ and linted on commit, and the typecheck and tests run on push.
 
 `pnpm watch:ah` keeps running and checks once a minute whether Blizzard has published a new
 auction snapshot (about once an hour). When it has, it reads every EU connected realm, and the
-commodity market if you watch commodities, and alerts you about listings at or under your prices.
+commodity market if you watch commodities, and alerts you about listings well under their usual price.
 It reports each listing once. `--once` runs a single check and exits.
 
 It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizzard-api-limits.md).
 
-1. Copy `watchlist.example.json` to `watchlist.json` and list your items. `maxPrice` is in gold
-   per item; set `"commodity": true` for items sold on the region-wide commodity market.
+1. Copy `watchlist.example.json` to `watchlist.json` and list your items. Set `"commodity": true`
+   for items sold on the region-wide commodity market. `items` can be one list, or groups nested
+   under any names, such as profession, then expansion. An optional `importance` of 1 (low, ◦),
+   2 (medium, the default) or 3 (high, ⭐) decides what gets reported:
+   - Medium and high are hunted: a new cheapest listing in the region sends a report, at any
+     price.
+   - Low sends a report only at `discount` percent (30 by default) or more under the usual price.
+     Use it for recipes that are easy to get anyway, such as PvP recipes sold for Honor, and for
+     commodities, whose cheapest listing changes nearly every hour.
+
+   Each report lists every watched item at its cheapest price, with how far it is under (−) or
+   over (+) its usual price; 🆕 marks the ones that sent it. Within each profession, the more
+   important come first, then the most gold saved against the usual price; among those over it,
+   the least over.
 2. Add to `.env.local`:
 
    | Variable                | Default          | Purpose                                     |
@@ -41,9 +53,12 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
    | `CLIENT_SECRET`         |                  | Battle.net API client secret                |
    | `NOTIFIERS`             | `console`        | Comma-separated receivers: `console`, `discord` |
    | `DISCORD_WEBHOOK_URL`   |                  | Webhook for the `discord` receiver          |
+   | `REPORT_DETAIL`         | `normal`         | Console detail: `thin`, `normal`, `verbose` |
    | `WATCHLIST`             | `watchlist.json` | Path to the watchlist                       |
    | `POLL_INTERVAL_SECONDS` | `60`             | Seconds between checks (at least 30)        |
    | `SNAPSHOT_LOG`          | `snapshots.csv`  | CSV of each snapshot's publish and seen time |
+   | `PRICE_LOG`             | `lowest-prices.csv` | CSV of each item's cheapest listings     |
+   | `ITEM_NAMES`            | `item-names.json` | Each item's English and Russian name, looked up once |
 
    The watcher fetches and renews its own access token from the client ID and secret, and saves
    each new one to `.env.local` as `CURRENT_ACCESS_TOKEN`, so `pnpm query` works without `pnpm wow-token`.
@@ -51,16 +66,34 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
 Each new snapshot adds a row to `snapshots.csv`: when Blizzard published it and when the watcher
 noticed. A week of rows shows whether snapshots arrive at a steady minute past the hour.
 
+Each snapshot also adds each item's cheapest listing in the region to `lowest-prices.csv`, once per
+auction, so a low that stays up for two days counts once. Once an item has 10 of these recorded
+lows, its usual price is their median; until then, it's the median of the item's current listings.
+
+On start, the watcher sends the list of watched items by profession, each linked to Wowhead. For
+each snapshot with something new worth reporting, it sends one report with a section per profession,
+listing every recipe's cheapest realm, its price and how far it is from the usual price. Prices are
+in whole gold, and from 10,000g in thousands, such as `42k`.
+
+At `normal` detail and above, 🔥 marks a listing 50 % or more under its usual price, 🔥🔥 one 70 %
+or more under, and the usual price (`M:`, the median) follows the price. `verbose` adds the lowest
+price recorded (`L:`).
+
 ### Discord
 
 In your server, open the channel's settings → Integrations → Webhooks → New Webhook, copy its URL
 into `DISCORD_WEBHOOK_URL`, and set `NOTIFIERS=console,discord`. For phone push notifications, set
 that channel's notifications to "All Messages" in the Discord app.
 
+Each snapshot's new listings arrive as one message, a section per profession, at thin detail: item,
+realm and price. A second message follows only when Discord's length limit is reached. The
+console tells the same report at `REPORT_DETAIL`: `normal` adds the 🔥 marks and the usual
+price, `verbose` also the lowest recorded price.
+
 ### Adding a receiver
 
-Receivers live in `scripts/notify/`. Write an object of the `Notifier` type from `types.ts` (a name and a
-`send(alert)` function) and register a factory for it in `registry.ts`. You can then list it in
+Receivers live in `scripts/notify/`. Write an object of the `Notifier` type from `types.ts` (a name, the
+`detail` it wants reports told at, and a `send(alert)` function) and register a factory for it in `registry.ts`. You can then list it in
 `NOTIFIERS` next to the others.
 
 ## Before you go
