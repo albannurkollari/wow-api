@@ -21,6 +21,7 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm wow-token`           | Fetch a Battle.net client token into `.env.local`     |
 | `pnpm query <ids> [-a\|-c\|-i\|-r]` | Query auctions, commodities, items or realms  |
 | `pnpm watch:ah [--once]`    | Watch every EU auction house and alert on cheap listings |
+| `pnpm wow-login`           | Log in to Battle.net, save your characters, pick whose recipes to track |
 | `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist |
 | `pnpm ah-where`            | Rank the realms to buy the watched recipes on, from the last sweep |
 
@@ -61,6 +62,8 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
    | `SNAPSHOT_LOG`          | `snapshots.csv`  | CSV of each snapshot's publish and seen time |
    | `PRICE_LOG`             | `lowest-prices.csv` | CSV of each item's cheapest listings     |
    | `ITEM_NAMES`            | `item-names.json` | Each item's English and Russian name, looked up once |
+   | `LOGIN_REDIRECT_URI`    | `http://localhost:3000/callback` | Where `pnpm wow-login` catches the login |
+   | `ACCOUNT`               | `account.json`   | Your characters from the last `pnpm wow-login` |
    | `LAST_SWEEP`            | `last-sweep.json` | The latest snapshot's listings, for `pnpm ah-where` |
 
    The watcher fetches and renews its own access token from the client ID and secret, and saves
@@ -94,6 +97,17 @@ The watchlist saves the characters, so later runs need no names: `pnpm wow-recip
 them again after you learn recipes. Names you pass join the saved ones; `--remove Name-Realm` drops
 one, and `--realm` sets the realm for names written without one. Only each character's own
 professions change; other groups stay as they are.
+
+### Your characters
+
+`pnpm wow-login` opens the Battle.net login in your browser and reads every character on your
+account, AH alts included. Pick which WoW accounts count (untick a banned one; it stays unticked
+next time), and their characters are saved to `account.json`. Then type to filter and pick the
+characters whose professions to track: their unlearnt recipes are synced as `pnpm wow-recipes`
+does. The login lasts 24 hours, so run it again only for new characters.
+
+Once, add `http://localhost:3000/callback` as a redirect URL of your API client on
+develop.battle.net, or Battle.net refuses the login. Another URL goes in `LOGIN_REDIRECT_URI`.
 
 ### Discord
 
