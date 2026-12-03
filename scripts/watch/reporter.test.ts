@@ -333,7 +333,7 @@ describe("createReporter().whereToBuy", () => {
     ]);
   });
 
-  it("marks a realm where the player has characters on any of its connected realms", () => {
+  it("names a connected realm group after the realm holding the player's characters", () => {
     const sections = createReporter(NAMES).whereToBuy(
       summarizeMarkets(
         [WATCHED.spellthread],
@@ -347,7 +347,7 @@ describe("createReporter().whereToBuy", () => {
     )("normal").sections;
 
     expect(sections.map(({ heading }) => heading)).toEqual([
-      "🏠 Dentarg (2 characters) · 1 recipe · 3,000g · saves 3,000g",
+      "🏠 Tarren Mill (2 characters) · 1 recipe · 3,000g · saves 3,000g",
     ]);
   });
 

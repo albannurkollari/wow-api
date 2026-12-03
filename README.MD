@@ -130,7 +130,8 @@ is left out and only counted. It reads the latest sweep the watcher saved to `la
 the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
 is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
 knows them, with the English name after. 🏠 marks a realm where your characters from `pnpm wow-login` can buy
-straight away, counting those on any realm connected to it.
+straight away, counting those on any realm connected to it, and names it after the connected realm
+holding the most of them.
 
 ### Adding a receiver
 
