@@ -2,8 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "NodeNext",
-    "types": ["node"],
-    "strict": true
+    "types": ["node"]
   },
   "include": ["scripts", "src/constants"]
 }

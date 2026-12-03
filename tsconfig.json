@@ -3,8 +3,7 @@
   "compilerOptions": {
     "module": "preserve",
     "lib": ["ESNext", "DOM"],
-    "types": ["vite/client"],
-    "strict": true
+    "types": ["vite/client"]
   },
   "include": ["src"]
 }
