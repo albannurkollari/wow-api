@@ -40,6 +40,7 @@
     "wow-token": "pnpm nodeTS scripts/wow-token.ts",
     "query": "pnpm nodeTS scripts/wow-queries.ts",
     "watch:ah": "pnpm nodeTS scripts/ah-watch.ts",
+    "ah-where": "pnpm nodeTS scripts/ah-where.ts",
     "wow-recipes": "pnpm nodeTS scripts/wow-recipes.ts"
   },
   "devDependencies": {

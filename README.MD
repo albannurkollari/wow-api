@@ -22,6 +22,7 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm query <ids> [-a\|-c\|-i\|-r]` | Query auctions, commodities, items or realms  |
 | `pnpm watch:ah [--once]`    | Watch every EU auction house and alert on cheap listings |
 | `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist |
+| `pnpm ah-where`            | Rank the realms to buy the watched recipes on, from the last sweep |
 
 ## Auction house watcher
 
@@ -60,6 +61,7 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
    | `SNAPSHOT_LOG`          | `snapshots.csv`  | CSV of each snapshot's publish and seen time |
    | `PRICE_LOG`             | `lowest-prices.csv` | CSV of each item's cheapest listings     |
    | `ITEM_NAMES`            | `item-names.json` | Each item's English and Russian name, looked up once |
+   | `LAST_SWEEP`            | `last-sweep.json` | The latest snapshot's listings, for `pnpm ah-where` |
 
    The watcher fetches and renews its own access token from the client ID and secret, and saves
    each new one to `.env.local` as `CURRENT_ACCESS_TOKEN`, so `pnpm query` works without `pnpm wow-token`.
@@ -103,6 +105,17 @@ Each snapshot's new listings arrive as one message, a section per profession, at
 realm and price. A second message follows only when Discord's length limit is reached. The
 console tells the same report at `REPORT_DETAIL`: `normal` adds the 🔥 marks and the usual
 price, `verbose` also the lowest recorded price.
+
+### Where to buy
+
+When you sit down to shop, `pnpm ah-where` puts each recipe under the one realm that lists it
+cheapest, with how far under (−) its usual price that is and the gold that saves. The realms saving
+the most gold in all come first, and within each, the recipes saving the most: half off a 50k
+recipe outranks 97% off an 8g one. A recipe still over its usual price everywhere is no buy, so it
+is left out and only counted. It reads the latest sweep the watcher saved to `last-sweep.json` and
+the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
+is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
+knows them, with the English name after.
 
 ### Adding a receiver
 
