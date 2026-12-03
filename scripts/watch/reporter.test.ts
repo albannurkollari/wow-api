@@ -46,7 +46,7 @@ const reportDeals = (
 ) => createReporter(names).prices(listings, markets, fresh)?.(detail);
 
 const firstLines = (deals: readonly Listing[], options?: Parameters<typeof reportDeals>[1]) =>
-  reportDeals(deals, options)?.sections[0].lines;
+  reportDeals(deals, options)?.sections[0].lines ?? [];
 
 const MIXED_DEALS = [
   buildListing({ auctionId: 1 }),

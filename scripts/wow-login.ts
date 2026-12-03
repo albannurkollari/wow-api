@@ -114,7 +114,7 @@ const pickTracked = async (characters: readonly AccountCharacter[], tracked: rea
       initialValues: options
         .map(({ value }) => value)
         .filter((key) => trackedKeys.has(key.toLowerCase())),
-      filter: (search, { label }) => fuzzyMatches(search, label),
+      filter: (search, { label, value }) => fuzzyMatches(search, label ?? value),
       maxItems: 12,
     }),
   );

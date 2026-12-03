@@ -3,9 +3,7 @@
   "compilerOptions": {
     "module": "NodeNext",
     "types": ["node"],
-
-    /* Scripts predate strict typing */
-    "strict": false
+    "strict": true
   },
   "include": ["scripts", "src/constants"]
 }
