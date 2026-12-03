@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildTokenResponse, createFakeFetch } from "./api.fixture.ts";
-import { exchangeCode, loginUrl } from "./login.ts";
+import { exchangeCode, listenForCode, loginUrl } from "./login.ts";
 
 const REDIRECT_URI = "http://localhost:3000/callback";
 
@@ -38,5 +38,43 @@ describe("exchangeCode", () => {
       code: "c0de",
       redirect_uri: REDIRECT_URI,
     });
+  });
+});
+
+describe("listenForCode", () => {
+  // Port 0 lets the system pick a free one.
+  const listen = () => listenForCode("http://localhost:0/callback", "xyz");
+  const visit = (port: number, path: string) => fetch(`http://localhost:${port}${path}`);
+
+  it("hands over the code once Battle.net sends the player back with our state", async () => {
+    const { code, port } = await listen();
+
+    const response = await visit(port, "/callback?code=c0de&state=xyz");
+
+    expect(response.status).toBe(200);
+    expect(await code).toBe("c0de");
+  });
+
+  it("ignores a reply with another state, and other paths, and keeps waiting", async () => {
+    const { code, port } = await listen();
+
+    expect((await visit(port, "/callback?code=evil&state=other")).status).toBe(400);
+    expect((await visit(port, "/favicon.ico")).status).toBe(404);
+    await visit(port, "/callback?code=c0de&state=xyz");
+
+    expect(await code).toBe("c0de");
+  });
+
+  it("fails with Battle.net's reason when the player doesn't log in", async () => {
+    const { code, port } = await listen();
+    // Caught as soon as it settles, so it never counts as unhandled.
+    const failure = code.catch((error: unknown) => error);
+
+    await visit(
+      port,
+      "/callback?error=access_denied&error_description=The%20user%20denied%20access",
+    );
+
+    expect(await failure).toEqual(new Error("Battle.net login failed: The user denied access"));
   });
 });
