@@ -1,18 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { format } from "oxfmt";
-import dotenv from "dotenv";
-
-import { CONNECTED_REALMS, CONNECTED_REALM_IDS } from "../src/constants/servers.ts";
+import path from "node:path";
 
 import { kebabCase } from "change-case";
-
-import { formatCheapestReport } from "./report.ts";
+import { format } from "oxfmt";
 
 // Constants
 import { DEFAULT_HEADERS, NAMESPACE, NAMESPACES, LOCALE, LOCALES } from "../src/constants/api.ts";
-import path from "node:path";
+import { CONNECTED_REALMS, CONNECTED_REALM_IDS } from "../src/constants/servers.ts";
+import { loadEnv } from "./env-file.ts";
+import { formatCheapestReport } from "./report.ts";
 
-dotenv.config({ path: ".env.local", quiet: true });
+loadEnv();
 
 type Namespace = "dynamic" | "static" | "profile";
 type Region = "eu" | "us";
@@ -24,6 +22,7 @@ type WoWURLOptions = {
   region?: Region;
 };
 type RealmsWithId = { id: number; realms: string[] };
+type AuctionEntry = { item: { id: number }; buyout?: number; unit_price?: number };
 type RealmsBuyoutPrice = { buyout: number; realms?: string[] };
 type ItemInfo = {
   id: number | string;
@@ -84,27 +83,22 @@ let IS_COMMODITY = false;
 let QUERY_TYPE: WoWQueryTypeFlag = "-a";
 let DEBUG_LEVEL = 0;
 
-const grabCheapestItemFromAuctions = ({ auctions = [] } = {}, itemID = LOCAL_ITEM_ID) => {
-  let smallestBuyoutItem = null;
+// Commodities are priced per unit, realm auctions by buyout; either way the cheapest is a buyout.
+const grabCheapestItemFromAuctions = (
+  auctions: readonly AuctionEntry[],
+  itemID = LOCAL_ITEM_ID,
+) => {
   let smallestBuyout = Number.POSITIVE_INFINITY;
 
   for (const auction of auctions) {
-    if (auction.item.id === itemID) {
-      const priceProp = IS_COMMODITY ? "unit_price" : "buyout";
+    const price = IS_COMMODITY ? auction.unit_price : auction.buyout;
 
-      if (auction[priceProp] < smallestBuyout) {
-        smallestBuyout = auction.buyout;
-        smallestBuyoutItem = auction;
-      }
+    if (auction.item.id === itemID && price !== undefined && price < smallestBuyout) {
+      smallestBuyout = price;
     }
   }
 
-  if (smallestBuyoutItem?.hasOwnProperty("unit_price")) {
-    smallestBuyoutItem.buyout = smallestBuyoutItem.unit_price;
-    delete smallestBuyoutItem.unit_price;
-  }
-
-  return smallestBuyoutItem as { buyout: number };
+  return Number.isFinite(smallestBuyout) ? { buyout: smallestBuyout } : undefined;
 };
 
 const writeToFile = (() => {
@@ -131,23 +125,27 @@ const writeToFile = (() => {
       .then(({ code }) => handleWriteFile(fileName, code));
 })();
 
-const getAllAuctions = ({ id, realms }: Partial<RealmsWithId> = {}): Promise<
-  RealmsWithId & { auctions: any[] }
-> => {
+const getAllAuctions = ({
+  id,
+  realms,
+}: RealmsWithId): Promise<RealmsWithId & { auctions: AuctionEntry[] }> => {
   const method = IS_COMMODITY ? "commodities" : "auctions";
   const url = craftWoWURL(method, { crID: id });
   if (DEBUG_LEVEL > 0) console.log(url);
 
   return fetch(url, REQUEST_INIT)
-    .then((response) => response.json() as Promise<{ auctions: any[] }>)
-    .then((data) => ({ ...data, id, realms }))
-    .catch((error) => {
+    .then((response) => response.json() as Promise<{ auctions?: AuctionEntry[] }>)
+    .then(({ auctions = [] }) => ({ auctions, id, realms }))
+    .catch((error: unknown) => {
       console.error(error);
       return { id, realms, auctions: [] };
     });
 };
 
-const grabItemInfo = async (id: number = LOCAL_ITEM_ID, rawInfo = false): Promise<ItemInfo> => {
+const grabItemInfo = async (
+  id: number = LOCAL_ITEM_ID,
+  rawInfo = false,
+): Promise<ItemInfo | undefined> => {
   try {
     const url = craftWoWURL("item", { itemID: id });
     const result = (await (await fetch(url, REQUEST_INIT)).json()) as ItemInfo;
@@ -156,42 +154,34 @@ const grabItemInfo = async (id: number = LOCAL_ITEM_ID, rawInfo = false): Promis
     if (rawInfo) return result;
 
     return { id, name, description, prices: {} };
-  } catch {}
+  } catch {
+    return undefined;
+  }
 };
 
 const startQueries = async () => {
   switch (QUERY_TYPE) {
     case "-a":
     case "-c": {
-      let item: ItemInfo | undefined;
-      let items: ItemInfo[] | undefined;
-
-      if (LOCAL_ITEM_IDS?.length) {
-        items = await Promise.all(LOCAL_ITEM_IDS.map((id) => grabItemInfo(id)));
-        items.forEach((item) => {
-          console.log(`--> Fetching prices across all EU servers for item:\n ${item.name}!\n`);
-        });
-      } else {
-        item = await grabItemInfo();
+      const itemsColl = (
+        await Promise.all((LOCAL_ITEM_IDS ?? [LOCAL_ITEM_ID]).map((id) => grabItemInfo(id)))
+      ).filter((item) => item !== undefined);
+      itemsColl.forEach((item) => {
         console.log(`--> Fetching prices across all EU servers for item:\n ${item.name}!\n`);
-      }
-
-      const itemsColl = items ? items : [item];
+      });
       const itemsPrices = {} as Record<string, (RealmsBuyoutPrice & { id: number })[]>;
-      const auctionRealms = IS_COMMODITY ? [CONNECTED_REALMS[0]] : CONNECTED_REALMS;
+      const auctionRealms = IS_COMMODITY ? CONNECTED_REALMS.slice(0, 1) : CONNECTED_REALMS;
       const auctionsData = await Promise.all(auctionRealms.map(getAllAuctions));
 
       auctionsData.forEach(({ id, auctions, realms }) => {
         itemsColl.forEach((item) => {
           try {
-            const auction = grabCheapestItemFromAuctions({ auctions }, item.id as number);
+            const auction = grabCheapestItemFromAuctions(auctions, item.id as number);
 
-            if (!itemsPrices[item.id]) {
-              itemsPrices[item.id] = [];
-            }
+            const prices = (itemsPrices[item.id] ??= []);
 
             if (auction?.buyout) {
-              itemsPrices[item.id].push({ id, buyout: auction.buyout / 10000, realms });
+              prices.push({ id, buyout: auction.buyout / 10000, realms });
             }
           } catch (error) {
             console.error("Error parsing auction item!");
@@ -215,9 +205,10 @@ const startQueries = async () => {
           );
         }
 
-        if (!item.length) continue;
+        const [first] = item.sort((a, b) => a.buyout - b.buyout);
+        if (!first) continue;
 
-        const [{ id: _crId, ...cheapest }] = item.sort((a, b) => a.buyout - b.buyout);
+        const { id: _crId, ...cheapest } = first;
         const allServerPrices = item.reduce(
           (acc, { id, ...rest }) => ({ ...acc, [id]: rest }),
           {} as Record<string, RealmsBuyoutPrice>,
@@ -236,11 +227,13 @@ const startQueries = async () => {
       console.log(`\n${reports.join("\n\n")}`);
       break;
     }
-    case "-i":
+    case "-i": {
       const item = await grabItemInfo(LOCAL_ITEM_ID, true);
+      if (!item) throw new Error(`Could not read item ${LOCAL_ITEM_ID}`);
 
       await writeToFile(item, `./data/items/${LOCAL_ITEM_ID}-${kebabCase(item.name)}.json`);
       break;
+    }
     case "-r": {
       try {
         const realmsResponse = await Promise.allSettled<{ id: number; realms: string[] }>(
@@ -281,18 +274,13 @@ const parseLocalItemId = (itemId: string) => {
   }
 };
 
-if (process.argv.length === 3) {
-  parseLocalItemId(process.argv.at(-1));
-} else if (process.argv.length === 4) {
-  parseLocalItemId(process.argv.at(-2));
-  QUERY_TYPE = process.argv.at(-1) as WoWQueryTypeFlag;
+// pnpm query <ids> [-a|-c|-i|-r] [debug level]
+const [itemIds, queryType, debugLevel] = process.argv.slice(2);
+if (itemIds) parseLocalItemId(itemIds);
+if (queryType) {
+  QUERY_TYPE = queryType as WoWQueryTypeFlag;
   IS_COMMODITY = QUERY_TYPE === "-c";
-  DEBUG_LEVEL = !IS_COMMODITY ? parseInt(process.argv.at(-1)) : 0;
-} else if (process.argv.length === 5) {
-  parseLocalItemId(process.argv.at(-3));
-  QUERY_TYPE = process.argv.at(-2) as WoWQueryTypeFlag;
-  IS_COMMODITY = QUERY_TYPE === "-c";
-  DEBUG_LEVEL = parseInt(process.argv.at(-1)) || 0;
 }
+DEBUG_LEVEL = Number(debugLevel) || 0;
 
 await startQueries();

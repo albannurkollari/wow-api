@@ -27,3 +27,12 @@ dist-ssr
 
 data
 coverage
+
+watchlist.json
+.vale/styles
+snapshots.csv
+lowest-prices.csv
+last-sweep.json
+item-names.json
+watchlist.archive.json
+account.json

@@ -4,6 +4,13 @@
   "categories": {
     "correctness": "error"
   },
+  "rules": {
+    "typescript/consistent-type-imports": [
+      "error",
+      { "prefer": "type-imports", "fixStyle": "separate-type-imports" }
+    ],
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"]
+  },
   "env": {
     "browser": true,
     "node": true

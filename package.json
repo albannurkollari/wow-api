@@ -37,10 +37,15 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "nodeTS": "node",
     "nodeTS:debug": "node --inspect-brk",
-    "setClientAccessToken": "pnpm nodeTS scripts/wow-client-token.ts",
-    "query": "pnpm nodeTS scripts/wow-queries.ts"
+    "wow-token": "pnpm nodeTS scripts/wow-token.ts",
+    "query": "pnpm nodeTS scripts/wow-queries.ts",
+    "watch:ah": "pnpm nodeTS scripts/ah-watch.ts",
+    "ah-where": "pnpm nodeTS scripts/ah-where.ts",
+    "wow-recipes": "pnpm nodeTS scripts/wow-recipes.ts",
+    "wow-login": "pnpm nodeTS scripts/wow-login.ts"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.9.0",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.0",
     "change-case": "^5.4.4",
