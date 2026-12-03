@@ -333,6 +333,24 @@ describe("createReporter().whereToBuy", () => {
     ]);
   });
 
+  it("marks a realm where the player has characters on any of its connected realms", () => {
+    const sections = createReporter(NAMES).whereToBuy(
+      summarizeMarkets(
+        [WATCHED.spellthread],
+        [buildListing({ ...PLACES.dentargTarrenMill, price: 3000 })],
+        () => Array(MIN_RECORDED_LOWS).fill(6000),
+      ),
+      new Map([
+        ["tarren-mill", 2],
+        ["ravencrest", 1],
+      ]),
+    )("normal").sections;
+
+    expect(sections.map(({ heading }) => heading)).toEqual([
+      "🏠 Dentarg (2 characters) · 1 recipe · 3,000g · saves 3,000g",
+    ]);
+  });
+
   it("puts each recipe only on the realm listing it cheapest, against its usual price", () => {
     expect(report).toEqual({
       title: "🧭 Where to buy · 2 recipes on 1 realm",

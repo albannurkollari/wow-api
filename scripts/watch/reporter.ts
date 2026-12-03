@@ -205,7 +205,15 @@ export const createReporter = (names: Names) => ({
    * gold saved against the usual price. A recipe whose cheapest listing is still over its usual
    * price is no buy, so it is left out and only counted.
    */
-  whereToBuy: (markets: readonly ItemMarket[]): Report => {
+  whereToBuy: (
+    markets: readonly ItemMarket[],
+    /** How many of the player's characters each realm holds, by slug. */
+    homeRealms: ReadonlyMap<string, number> = new Map(),
+  ): Report => {
+    // Connected realms share one auction house, so a character on any of them can buy there.
+    const charactersAt = ({ deal }: Offer) =>
+      deal.realms.reduce((count, slug) => count + (homeRealms.get(slug) ?? 0), 0);
+
     const cheapest = markets.flatMap((market) => {
       // The commodity market sells to every realm, so it never decides where to go.
       const offers = market.listings
@@ -227,7 +235,9 @@ export const createReporter = (names: Names) => ({
       title: `🧭 Where to buy · ${plural(buys.length, "recipe")} on ${plural(places.length, "realm")}`,
       sections: places.map((placeOffers) => ({
         heading: [
-          placeOffers[0].place.name,
+          charactersAt(placeOffers[0])
+            ? `🏠 ${placeOffers[0].place.name} (${plural(charactersAt(placeOffers[0]), "character")})`
+            : placeOffers[0].place.name,
           plural(placeOffers.length, "recipe"),
           formatPrice(sumOf(placeOffers, priceOf)),
           describeSaving(sumOf(placeOffers, savingOf)),

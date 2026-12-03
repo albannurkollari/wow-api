@@ -129,7 +129,8 @@ recipe outranks 97% off an 8g one. A recipe still over its usual price everywher
 is left out and only counted. It reads the latest sweep the watcher saved to `last-sweep.json` and
 the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
 is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
-knows them, with the English name after.
+knows them, with the English name after. 🏠 marks a realm where your characters from `pnpm wow-login` can buy
+straight away, counting those on any realm connected to it.
 
 ### Adding a receiver
 

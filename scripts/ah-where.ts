@@ -1,3 +1,4 @@
+import { accountPathOf, charactersByRealm, loadAccount } from "./account-file.ts";
 import { loadEnv } from "./env-file.ts";
 import { createConsoleNotifier } from "./notify/console.ts";
 import { summarizeMarkets } from "./watch/deals.ts";
@@ -11,6 +12,8 @@ const watchlist = await loadWatchlist(env.WATCHLIST ?? "watchlist.json");
 const sweep = await loadLastSweep(env.LAST_SWEEP ?? "last-sweep.json");
 // Only read: the watcher is the one that records.
 const history = await loadPriceHistory(env.PRICE_LOG ?? "lowest-prices.csv");
+// Marks the realms where a character of yours can buy straight away.
+const account = await loadAccount(accountPathOf(env));
 const reporter = createReporter({
   items: new Map(sweep.names.items),
   realms: new Map(sweep.names.realms),
@@ -27,5 +30,5 @@ const RULER = "─".repeat(60);
 
 const markets = summarizeMarkets(watchlist, sweep.listings, history.recordedLowsOf);
 await createConsoleNotifier("normal", console.log, RULER).send(
-  reporter.whereToBuy(markets)("normal"),
+  reporter.whereToBuy(markets, charactersByRealm(account.characters))("normal"),
 );
