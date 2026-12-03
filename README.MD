@@ -101,10 +101,11 @@ professions change; other groups stay as they are.
 ### Your characters
 
 `pnpm wow-login` opens the Battle.net login in your browser and reads every character on your
-account, AH alts included. Pick which WoW accounts count (untick a banned one; it stays unticked
-next time), and their characters are saved to `account.json`. Then type to filter and pick the
-characters whose professions to track: their unlearnt recipes are synced as `pnpm wow-recipes`
-does. The login lasts 24 hours, so run it again only for new characters.
+account, AH alts included. Pick the WoW account you play on (each shows its best characters, since
+the API names none and flags no ban; your pick is highlighted next time), and its characters are
+saved to `account.json`. Then type to filter and pick the characters whose professions to track:
+their unlearnt recipes are synced as `pnpm wow-recipes` does. The login lasts 24 hours, so run it
+again only for new characters.
 
 Once, add `http://localhost:3000/callback` as a redirect URL of your API client on
 develop.battle.net, or Battle.net refuses the login. Another URL goes in `LOGIN_REDIRECT_URI`.

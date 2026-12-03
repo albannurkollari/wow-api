@@ -23,3 +23,6 @@ export const charactersByRealm = (characters: readonly AccountCharacter[]) =>
     (counts, { realm }) => counts.set(realm, (counts.get(realm) ?? 0) + 1),
     new Map<string, number>(),
   );
+
+export const highestFirst = (a: AccountCharacter, b: AccountCharacter) =>
+  b.level - a.level || a.name.localeCompare(b.name);
