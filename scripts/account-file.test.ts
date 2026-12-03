@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { charactersByRealm, loadAccount, saveAccount } from "./account-file.ts";
+import {
+  charactersByRealm,
+  loadAccount,
+  saveAccount,
+  sharedAuctionHouses,
+} from "./account-file.ts";
 import { useTempDir } from "./temp-dir.fixture.ts";
 
-const character = (name: string, realm: string) => ({
+const character = (name: string, realm: string, level = 90) => ({
   name,
   realm,
   realmName: realm,
-  level: 90,
+  level,
   className: "Mage",
 });
 
@@ -47,5 +52,60 @@ describe("charactersByRealm", () => {
         ["ravencrest", 1],
       ]),
     );
+  });
+});
+
+describe("sharedAuctionHouses", () => {
+  const CONNECTED = [
+    { id: 1, realms: ["twisting-nether"] },
+    { id: 2, realms: ["dentarg", "tarren-mill"] },
+    { id: 3, realms: ["ravencrest"] },
+  ];
+
+  it("lists, highest first, the characters on an auction house a low one shares", () => {
+    expect(
+      sharedAuctionHouses(
+        [
+          character("Venndetta", "twisting-nether", 1),
+          character("Banilock", "twisting-nether"),
+          character("Orrii", "twisting-nether", 50),
+          character("Buster", "ravencrest", 10),
+        ],
+        CONNECTED,
+      ),
+    ).toEqual([
+      [
+        character("Banilock", "twisting-nether"),
+        character("Orrii", "twisting-nether", 50),
+        character("Venndetta", "twisting-nether", 1),
+      ],
+    ]);
+  });
+
+  it("counts characters on connected realms as sharing one auction house", () => {
+    expect(
+      sharedAuctionHouses(
+        [character("Bani", "tarren-mill", 70), character("Alt", "dentarg", 8)],
+        CONNECTED,
+      ),
+    ).toEqual([[character("Bani", "tarren-mill", 70), character("Alt", "dentarg", 8)]]);
+  });
+
+  it("lists an auction house where every character is low", () => {
+    expect(
+      sharedAuctionHouses(
+        [character("One", "ravencrest", 1), character("Ten", "ravencrest", 10)],
+        CONNECTED,
+      ),
+    ).toEqual([[character("Ten", "ravencrest", 10), character("One", "ravencrest", 1)]]);
+  });
+
+  it("leaves out an auction house where no character is low", () => {
+    expect(
+      sharedAuctionHouses(
+        [character("Banilock", "twisting-nether"), character("Banimage", "twisting-nether")],
+        CONNECTED,
+      ),
+    ).toEqual([]);
   });
 });

@@ -101,10 +101,12 @@ professions change; other groups stay as they are.
 ### Your characters
 
 `pnpm wow-login` opens the Battle.net login in your browser and reads every character on your
-account, AH alts included. Pick which WoW accounts count (untick a banned one; it stays unticked
-next time), and their characters are saved to `account.json`. Then type to filter and pick the
-characters whose professions to track: their unlearnt recipes are synced as `pnpm wow-recipes`
-does. The login lasts 24 hours, so run it again only for new characters.
+account, AH alts included. Pick the WoW account you play on (each shows its best characters, since
+the API names none and flags no ban; your pick is highlighted next time), and its characters are
+saved to `account.json`. Then type to filter and pick the characters whose professions to track:
+their unlearnt recipes are synced as `pnpm wow-recipes` does. After each sync, it lists the
+account's characters, tracked or not, that share a connected realm, wherever one of them is level
+10 or lower. The login lasts 24 hours, so run it again only for new characters.
 
 Once, add `http://localhost:3000/callback` as a redirect URL of your API client on
 develop.battle.net, or Battle.net refuses the login. Another URL goes in `LOGIN_REDIRECT_URI`.
@@ -130,7 +132,8 @@ is left out and only counted. It reads the latest sweep the watcher saved to `la
 the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
 is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
 knows them, with the English name after. 🏠 marks a realm where your characters from `pnpm wow-login` can buy
-straight away, counting those on any realm connected to it.
+straight away, counting those on any realm connected to it, and names it after the connected realm
+holding the most of them.
 
 ### Adding a receiver
 

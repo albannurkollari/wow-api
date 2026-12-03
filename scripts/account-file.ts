@@ -23,3 +23,24 @@ export const charactersByRealm = (characters: readonly AccountCharacter[]) =>
     (counts, { realm }) => counts.set(realm, (counts.get(realm) ?? 0) + 1),
     new Map<string, number>(),
   );
+
+export const highestFirst = (a: AccountCharacter, b: AccountCharacter) =>
+  b.level - a.level || a.name.localeCompare(b.name);
+/** Low enough that deleting one costs next to nothing. */
+const SPARE_LEVEL = 10;
+
+/**
+ * The characters on each auction house, highest first, where a low one shares it with another of
+ * the player's: that one can buy there just as well, so the low one could go.
+ */
+export const sharedAuctionHouses = (
+  characters: readonly AccountCharacter[],
+  connectedRealms: readonly { id: number; realms: readonly string[] }[],
+) => {
+  const auctionHouseOf = (slug: string) =>
+    connectedRealms.find(({ realms }) => realms.includes(slug))?.id ?? slug;
+
+  return [...Map.groupBy(characters, ({ realm }) => auctionHouseOf(realm)).values()]
+    .map((sharing) => sharing.toSorted(highestFirst))
+    .filter(([, ...others]) => others.some(({ level }) => level <= SPARE_LEVEL));
+};

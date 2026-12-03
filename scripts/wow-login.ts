@@ -1,3 +1,4 @@
+import type { SavedAccount } from "./account-file.ts";
 import type { AccountCharacter, WowAccount } from "./blizzard/account.ts";
 
 import { spawn } from "node:child_process";
@@ -9,12 +10,18 @@ import {
   intro,
   isCancel,
   log,
-  multiselect,
   outro,
+  select,
   spinner,
 } from "@clack/prompts";
 
-import { accountPathOf, charactersByRealm, loadAccount, saveAccount } from "./account-file.ts";
+import {
+  accountPathOf,
+  charactersByRealm,
+  highestFirst,
+  loadAccount,
+  saveAccount,
+} from "./account-file.ts";
 import { fetchAccounts } from "./blizzard/account.ts";
 import { exchangeCode, listenForCode, loginUrl } from "./blizzard/login.ts";
 import { loadEnv, requireEnv } from "./env-file.ts";
@@ -72,26 +79,31 @@ const logIn = async (): Promise<WowAccount[]> => {
   }
 };
 
-/** A banned licence can still be read, so its characters must be left out by hand once. */
-const pickAccounts = async (accounts: WowAccount[], excluded: readonly number[]) => {
+// The API names no licence and tells nothing of a ban, so its best characters must tell them apart.
+const describeAccount = ({ characters }: WowAccount, index: number) => {
+  const best = characters
+    .toSorted(highestFirst)
+    .slice(0, 3)
+    .map(({ name, level }) => `${name} ${level}`);
+  return [`WoW${index + 1}`, plural(characters.length, "character"), ...best].join(" · ");
+};
+
+/** A banned licence can still be read, so the one account to play from is picked by hand. */
+const pickAccount = async (accounts: WowAccount[], saved: SavedAccount) => {
   if (accounts.length < 2) return accounts;
 
-  const ids = answered(
-    await multiselect({
-      message: "WoW accounts whose characters count",
-      options: accounts.map(({ id, characters }, index) => ({
-        value: id,
-        label: `WoW account ${index + 1} · ${plural(characters.length, "character")}`,
-        hint: characters
-          .slice(0, 3)
-          .map(({ name }) => name)
-          .join(", "),
+  const id = answered(
+    await select({
+      message: "WoW account you play on",
+      options: accounts.map((account, index) => ({
+        value: account.id,
+        label: describeAccount(account, index),
       })),
-      initialValues: accounts.map(({ id }) => id).filter((id) => !excluded.includes(id)),
-      required: true,
+      // Highlights last time's pick, the only account left out of the saved exclusions.
+      initialValue: accounts.find(({ id }) => !saved.excludedAccounts.includes(id))?.id,
     }),
   );
-  return accounts.filter(({ id }) => ids.includes(id));
+  return accounts.filter((account) => account.id === id);
 };
 
 // The game writes cross-realm names without spaces, as in Banilock-TwistingNether.
@@ -100,12 +112,10 @@ const characterKey = ({ name, realmName }: AccountCharacter) =>
 
 const pickTracked = async (characters: readonly AccountCharacter[], tracked: readonly string[]) => {
   const trackedKeys = new Set(tracked.map((key) => key.toLowerCase()));
-  const options = characters
-    .toSorted((a, b) => b.level - a.level || a.name.localeCompare(b.name))
-    .map((character) => ({
-      value: characterKey(character),
-      label: `${character.name} · ${character.level} ${character.className} · ${character.realmName}`,
-    }));
+  const options = characters.toSorted(highestFirst).map((character) => ({
+    value: characterKey(character),
+    label: `${character.name} · ${character.level} ${character.className} · ${character.realmName}`,
+  }));
 
   return answered(
     await autocompleteMultiselect({
@@ -124,7 +134,7 @@ intro("🔐 Battle.net login");
 
 const accountPath = accountPathOf(env);
 const accounts = await logIn();
-const included = await pickAccounts(accounts, (await loadAccount(accountPath)).excludedAccounts);
+const included = await pickAccount(accounts, await loadAccount(accountPath));
 const characters = included.flatMap(({ characters: own }) => own);
 await saveAccount(accountPath, {
   excludedAccounts: accounts.filter((account) => !included.includes(account)).map(({ id }) => id),

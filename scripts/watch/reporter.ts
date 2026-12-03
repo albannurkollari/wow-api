@@ -36,12 +36,22 @@ const recipeNameOf = (itemId: number, itemNames: Names["items"], place: Realm) =
 const wowheadItemUrl = (id: number) => `https://www.wowhead.com/item=${id}`;
 
 // Realms connected to each other share one auction house, so one of their names is enough.
-const placeOf = ({ connectedRealmId, realms: slugs }: AuctionSource, realms: Names["realms"]) => {
+const placeOf = (
+  { connectedRealmId, realms: slugs }: AuctionSource,
+  realms: Names["realms"],
+  homeRealms: ReadonlyMap<string, number> = new Map(),
+) => {
   if (connectedRealmId === undefined) return COMMODITY_MARKET;
 
-  const named = slugs.map(
-    (slug) => realms.get(slug) ?? { name: capitalCase(slug), russian: false },
-  );
+  const nameOf = (slug: string) => realms.get(slug) ?? { name: capitalCase(slug), russian: false };
+  // The realm the player logs into is the name they look for, so the one with most characters wins.
+  const home = slugs
+    .filter((slug) => homeRealms.has(slug))
+    .toSorted((a, b) => (homeRealms.get(b) ?? 0) - (homeRealms.get(a) ?? 0))
+    .at(0);
+  if (home) return nameOf(home);
+
+  const named = slugs.map(nameOf);
   // Russian realms are the hardest to find in the game's realm list.
   return (
     named.find(({ russian }) => !russian) ??
@@ -225,7 +235,7 @@ export const createReporter = (names: Names) => ({
       // The commodity market sells to every realm, so it never decides where to go.
       const offers = market.listings
         .filter(({ connectedRealmId }) => connectedRealmId !== undefined)
-        .map((deal) => ({ deal, place: placeOf(deal, names.realms), market }));
+        .map((deal) => ({ deal, place: placeOf(deal, names.realms, homeRealms), market }));
       const [offer] = offers.toSorted(cheaperFirst);
       return offer ? [offer] : [];
     });
