@@ -21,6 +21,7 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm wow-token`           | Fetch a Battle.net client token into `.env.local`     |
 | `pnpm query <ids> [-a\|-c\|-i\|-r]` | Query auctions, commodities, items or realms  |
 | `pnpm watch:ah [--once]`    | Watch every EU auction house and alert on cheap listings |
+| `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist |
 
 ## Auction house watcher
 
@@ -78,6 +79,19 @@ in whole gold, and from 10,000g in thousands, such as `42k`.
 At `normal` detail and above, 🔥 marks a listing 50 % or more under its usual price, 🔥🔥 one 70 %
 or more under, and the usual price (`M:`, the median) follows the price. `verbose` adds the lowest
 price recorded (`L:`).
+
+### Recipes your characters still lack
+
+`pnpm wow-recipes Erenndriel-Ravencrest,Alt-Ravencrest` reads each character's Midnight
+professions and adds every recipe they haven't learnt, and that you can trade, to the watchlist
+under its profession, then `Midnight`. Recipes they've learnt move to `watchlist.archive.json`,
+keeping their settings; the watcher doesn't read that file. Run without names, it asks for a realm
+and the characters.
+
+The watchlist saves the characters, so later runs need no names: `pnpm wow-recipes` syncs
+them again after you learn recipes. Names you pass join the saved ones; `--remove Name-Realm` drops
+one, and `--realm` sets the realm for names written without one. Only each character's own
+professions change; other groups stay as they are.
 
 ### Discord
 

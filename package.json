@@ -39,7 +39,8 @@
     "nodeTS:debug": "node --inspect-brk",
     "wow-token": "pnpm nodeTS scripts/wow-token.ts",
     "query": "pnpm nodeTS scripts/wow-queries.ts",
-    "watch:ah": "pnpm nodeTS scripts/ah-watch.ts"
+    "watch:ah": "pnpm nodeTS scripts/ah-watch.ts",
+    "wow-recipes": "pnpm nodeTS scripts/wow-recipes.ts"
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.0",
