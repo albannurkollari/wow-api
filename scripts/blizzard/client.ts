@@ -2,7 +2,7 @@ import type { TokenProvider } from "./auth.ts";
 import type { RateLimiter } from "./rate-limiter.ts";
 
 type Region = "eu" | "us";
-type Namespace = "dynamic" | "static";
+type Namespace = "dynamic" | "static" | "profile";
 
 type ClientOptions = {
   tokens: TokenProvider;
@@ -13,7 +13,19 @@ type ClientOptions = {
   log?: (message: string) => void;
 };
 
-type GetOptions = { namespace: Namespace; ifModifiedSince?: string };
+export type GetOptions = {
+  namespace: Namespace;
+  ifModifiedSince?: string;
+  /** Extra query parameters, such as search filters. */
+  query?: Record<string, string>;
+};
+
+// Character data lives under its own API root; the namespace says which one a path belongs to.
+const API_ROOTS: Record<Namespace, string> = {
+  dynamic: "/data/wow",
+  static: "/data/wow",
+  profile: "/profile/wow",
+};
 
 export type ApiResponse<T> =
   | { status: 200; lastModified?: string; data: T }
@@ -21,6 +33,14 @@ export type ApiResponse<T> =
 
 export type BlizzardClient = {
   get: <T>(path: string, options: GetOptions) => Promise<ApiResponse<T>>;
+};
+
+/** For requests without `ifModifiedSince`, which always answer with data. */
+export const getData = async <T>(client: BlizzardClient, path: string, options: GetOptions) => {
+  const response = await client.get<T>(path, options);
+  if (response.status !== 200) throw new Error(`GET ${path} answered ${response.status}`);
+
+  return response.data;
 };
 
 const MAX_RETRIES = 3;
@@ -34,9 +54,13 @@ export const createBlizzardClient = ({
   fetch: doFetch = fetch,
   log = () => {},
 }: ClientOptions): BlizzardClient => {
-  const send = async (path: string, { namespace, ifModifiedSince }: GetOptions) => {
-    const url = new URL(`https://${region}.api.blizzard.com/data/wow${path}`);
-    url.search = new URLSearchParams({ namespace: `${namespace}-${region}`, locale }).toString();
+  const send = async (path: string, { namespace, ifModifiedSince, query }: GetOptions) => {
+    const url = new URL(`https://${region}.api.blizzard.com${API_ROOTS[namespace]}${path}`);
+    url.search = new URLSearchParams({
+      namespace: `${namespace}-${region}`,
+      locale,
+      ...query,
+    }).toString();
 
     const headers: Record<string, string> = { authorization: `Bearer ${await tokens.get()}` };
     if (ifModifiedSince) headers["if-modified-since"] = ifModifiedSince;

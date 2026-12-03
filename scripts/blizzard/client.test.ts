@@ -39,6 +39,29 @@ describe("createBlizzardClient", () => {
     });
   });
 
+  it("adds search filters to the query", async () => {
+    const { client, requestAt } = setup(Response.json({ results: [] }));
+
+    await client.get("/search/item", {
+      namespace: "static",
+      query: { "item_class.id": "9", id: "[1,]" },
+    });
+
+    expect(requestAt(0).url).toBe(
+      "https://eu.api.blizzard.com/data/wow/search/item?namespace=static-eu&locale=en_GB&item_class.id=9&id=%5B1%2C%5D",
+    );
+  });
+
+  it("reads character profiles from the Profile API", async () => {
+    const { client, requestAt } = setup(Response.json({}));
+
+    await client.get("/character/ravencrest/erenndriel/professions", { namespace: "profile" });
+
+    expect(requestAt(0).url).toBe(
+      "https://eu.api.blizzard.com/profile/wow/character/ravencrest/erenndriel/professions?namespace=profile-eu&locale=en_GB",
+    );
+  });
+
   it("asks only for changes since the last snapshot", async () => {
     const { client, requestAt } = setup(
       new Response(null, { status: 304, headers: { "last-modified": SNAPSHOT_TIMES.current } }),
