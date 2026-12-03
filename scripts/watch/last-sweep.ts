@@ -7,7 +7,7 @@ import { readJsonIfExists, writeJson } from "../files.ts";
 /** The watched items' listings from the latest snapshot, with the names to tell them by offline. */
 export type LastSweep = {
   sweptAt: string;
-  lastModified?: string;
+  lastModified?: string | undefined;
   listings: Listing[];
   names: { items: [number, ItemName][]; realms: [string, Realm][] };
 };

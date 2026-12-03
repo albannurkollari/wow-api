@@ -25,7 +25,7 @@ const setup = (...responses: Response[]) => {
 };
 
 const tooManyRequests = (headers?: Record<string, string>) =>
-  new Response(null, { status: 429, statusText: "Too Many Requests", headers });
+  new Response(null, { status: 429, statusText: "Too Many Requests", ...(headers && { headers }) });
 
 describe("createBlizzardClient", () => {
   it("sends the token as a Bearer header with the namespace and locale", async () => {

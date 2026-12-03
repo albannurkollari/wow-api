@@ -28,7 +28,7 @@ type RawItem = {
 
 const DEFAULT_DISCOUNT = 30;
 
-type Entry = { path: string; item: RawItem; group?: string };
+type Entry = { path: string; item: RawItem; group?: string | undefined };
 
 const isPositive = (value: unknown): value is number => typeof value === "number" && value > 0;
 

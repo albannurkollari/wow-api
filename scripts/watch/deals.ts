@@ -8,12 +8,14 @@ export type Auction = {
   id: number;
   item: { id: number };
   quantity: number;
-  buyout?: number;
+  // Missing on bid-only auctions.
+  buyout?: number | undefined;
   unit_price?: number;
   time_left: string;
 };
 
-export type AuctionSource = { connectedRealmId?: number; realms: readonly string[] };
+/** The commodity market has no connected realm. */
+export type AuctionSource = { connectedRealmId?: number | undefined; realms: readonly string[] };
 
 /** One listing of a watched item, wherever it is up. */
 export type Listing = AuctionSource & {
@@ -61,10 +63,10 @@ export const findListings = (
 export type ItemMarket = {
   item: WatchedItem;
   listings: Listing[];
-  cheapest?: Listing;
-  usual?: UsualPrice;
+  cheapest?: Listing | undefined;
+  usual?: UsualPrice | undefined;
   /** The cheapest of our recorded lows, in gold per item. */
-  lowestRecorded?: number;
+  lowestRecorded?: number | undefined;
 };
 
 export const summarizeMarkets = (

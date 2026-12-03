@@ -15,9 +15,9 @@ type ClientOptions = {
 
 export type GetOptions = {
   namespace: Namespace;
-  ifModifiedSince?: string;
+  ifModifiedSince?: string | undefined;
   /** Extra query parameters, such as search filters. */
-  query?: Record<string, string>;
+  query?: Record<string, string> | undefined;
 };
 
 // Character data lives under its own API root; the namespace says which one a path belongs to.
@@ -28,8 +28,9 @@ const API_ROOTS: Record<Namespace, string> = {
 };
 
 export type ApiResponse<T> =
-  | { status: 200; lastModified?: string; data: T }
-  | { status: 304; lastModified?: string };
+  // Blizzard may leave out Last-Modified.
+  | { status: 200; lastModified?: string | undefined; data: T }
+  | { status: 304; lastModified?: string | undefined };
 
 export type BlizzardClient = {
   get: <T>(path: string, options: GetOptions) => Promise<ApiResponse<T>>;

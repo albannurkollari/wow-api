@@ -57,7 +57,7 @@ const MARKS = [
 // The bullet tells how much a recipe matters; the usual one means medium.
 const BULLETS: Record<Importance, string | undefined> = { 3: "⭐", 2: undefined, 1: "◦" };
 
-type Offer = { deal: Listing; place: Realm; market?: ItemMarket; isNew?: boolean };
+type Offer = { deal: Listing; place: Realm; market?: ItemMarket | undefined; isNew?: boolean };
 
 /** Map.groupBy never makes an empty group, so each has a first item. */
 const groupsOf = <T, K>(items: readonly T[], keyOf: (item: T) => K) =>

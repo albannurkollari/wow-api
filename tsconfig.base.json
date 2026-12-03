@@ -15,8 +15,9 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
 
-    /* Safety: an index may miss */
+    /* Safety: an index may miss, and optional means absent, not undefined */
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
 
     /* Linting */
     "noUnusedLocals": true,
