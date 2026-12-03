@@ -1,6 +1,6 @@
 type TokenResponse = { access_token: string; expires_in: number };
 
-type Credentials = { clientId: string; clientSecret: string; fetch?: typeof fetch };
+export type Credentials = { clientId: string; clientSecret: string; fetch?: typeof fetch };
 
 type TokenProviderOptions = Credentials & {
   log?: (message: string) => void;
