@@ -29,9 +29,16 @@ export const highestFirst = (a: AccountCharacter, b: AccountCharacter) =>
 /** Low enough that deleting one costs next to nothing. */
 const SPARE_LEVEL = 10;
 
+/** Each realm's characters together, highest first, the realms in the order they come. */
+const byRealm = (characters: readonly AccountCharacter[]) =>
+  [...Map.groupBy(characters, ({ realm }) => realm).values()].flatMap((onRealm) =>
+    onRealm.toSorted(highestFirst),
+  );
+
 /**
- * The characters on each auction house, highest first, where a low one shares it with another of
- * the player's: that one can buy there just as well, so the low one could go.
+ * The characters on each auction house, grouped by realm, where they sit on different connected
+ * realms, easily missed, or a low one shares it with another of the player's: that one can buy
+ * there just as well, so the low one could go.
  */
 export const sharedAuctionHouses = (
   characters: readonly AccountCharacter[],
@@ -42,5 +49,10 @@ export const sharedAuctionHouses = (
 
   return [...Map.groupBy(characters, ({ realm }) => auctionHouseOf(realm)).values()]
     .map((sharing) => sharing.toSorted(highestFirst))
-    .filter(([, ...others]) => others.some(({ level }) => level <= SPARE_LEVEL));
+    .filter(
+      ([highest, ...others]) =>
+        others.some(({ realm }) => realm !== highest?.realm) ||
+        others.some(({ level }) => level <= SPARE_LEVEL),
+    )
+    .map(byRealm);
 };

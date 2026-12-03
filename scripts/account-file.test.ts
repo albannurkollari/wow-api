@@ -100,6 +100,34 @@ describe("sharedAuctionHouses", () => {
     ).toEqual([[character("Ten", "ravencrest", 10), character("One", "ravencrest", 1)]]);
   });
 
+  it("lists characters on different connected realms, however high", () => {
+    expect(
+      sharedAuctionHouses(
+        [character("Bani", "tarren-mill", 90), character("Main", "dentarg", 80)],
+        CONNECTED,
+      ),
+    ).toEqual([[character("Bani", "tarren-mill", 90), character("Main", "dentarg", 80)]]);
+  });
+
+  it("groups them by realm, highest first within each", () => {
+    expect(
+      sharedAuctionHouses(
+        [
+          character("Alt", "dentarg", 80),
+          character("Low", "tarren-mill", 10),
+          character("Main", "tarren-mill", 90),
+        ],
+        CONNECTED,
+      ),
+    ).toEqual([
+      [
+        character("Main", "tarren-mill", 90),
+        character("Low", "tarren-mill", 10),
+        character("Alt", "dentarg", 80),
+      ],
+    ]);
+  });
+
   it("leaves out an auction house where no character is low", () => {
     expect(
       sharedAuctionHouses(
