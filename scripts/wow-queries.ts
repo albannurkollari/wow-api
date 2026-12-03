@@ -145,7 +145,10 @@ const getAllAuctions = ({ id, realms }: Partial<RealmsWithId> = {}): Promise<
     });
 };
 
-const grabItemInfo = async (id: number = LOCAL_ITEM_ID, rawInfo = false): Promise<ItemInfo> => {
+const grabItemInfo = async (
+  id: number = LOCAL_ITEM_ID,
+  rawInfo = false,
+): Promise<ItemInfo | undefined> => {
   try {
     const url = craftWoWURL("item", { itemID: id });
     const result = (await (await fetch(url, REQUEST_INIT)).json()) as ItemInfo;
@@ -154,7 +157,9 @@ const grabItemInfo = async (id: number = LOCAL_ITEM_ID, rawInfo = false): Promis
     if (rawInfo) return result;
 
     return { id, name, description, prices: {} };
-  } catch {}
+  } catch {
+    return undefined;
+  }
 };
 
 const startQueries = async () => {

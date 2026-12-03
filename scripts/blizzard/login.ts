@@ -56,7 +56,10 @@ export const listenForCode = async (redirectUri: string, state: string) => {
 
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", redirectUri);
-    if (url.pathname !== pathname) return reply(response, 404, "Not found");
+    if (url.pathname !== pathname) {
+      reply(response, 404, "Not found");
+      return;
+    }
 
     const error = url.searchParams.get("error");
     const received = url.searchParams.get("code");
@@ -67,7 +70,8 @@ export const listenForCode = async (redirectUri: string, state: string) => {
       );
     } else if (url.searchParams.get("state") !== state || !received) {
       // Not the login we started, so it may not finish it.
-      return reply(response, 400, "This login wasn't started here.");
+      reply(response, 400, "This login wasn't started here.");
+      return;
     } else {
       reply(response, 200, "Logged in. You can close this tab and go back to the terminal.");
       resolve(received);

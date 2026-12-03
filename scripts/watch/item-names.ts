@@ -36,6 +36,7 @@ export const loadItemNames = async (
         return { id, name: { en, ru: await nameIn(client, id, "ru_RU") } };
       } catch (error) {
         log(`⚠️ Could not look up item ${id}'s names: ${String(error)}`);
+        return undefined;
       }
     }),
   );

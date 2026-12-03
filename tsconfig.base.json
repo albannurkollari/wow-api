@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    /* Always the newest language and library; Node 25 and Vite run it as written */
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "moduleDetection": "force",
+    "skipLibCheck": true,
+    "libReplacement": false,
+
+    /* Type-checked only: Node strips the types and Vite bundles */
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noUncheckedSideEffectImports": true
+  }
+}

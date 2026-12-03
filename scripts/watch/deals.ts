@@ -33,6 +33,7 @@ const pricePerItem = ({ buyout, unit_price, quantity }: Auction) => {
   // Commodities are priced per unit; realm auctions price the whole stack and may be bid-only.
   if (unit_price !== undefined) return unit_price;
   if (buyout !== undefined) return buyout / quantity;
+  return undefined;
 };
 
 export const findListings = (
