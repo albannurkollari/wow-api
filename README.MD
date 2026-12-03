@@ -104,8 +104,9 @@ professions change; other groups stay as they are.
 account, AH alts included. Pick the WoW account you play on (each shows its best characters, since
 the API names none and flags no ban; your pick is highlighted next time), and its characters are
 saved to `account.json`. Then type to filter and pick the characters whose professions to track:
-their unlearnt recipes are synced as `pnpm wow-recipes` does. The login lasts 24 hours, so run it
-again only for new characters.
+their unlearnt recipes are synced as `pnpm wow-recipes` does. After each sync, it lists the
+account's characters, tracked or not, that share a connected realm, wherever one of them is level
+10 or lower. The login lasts 24 hours, so run it again only for new characters.
 
 Once, add `http://localhost:3000/callback` as a redirect URL of your API client on
 develop.battle.net, or Battle.net refuses the login. Another URL goes in `LOGIN_REDIRECT_URI`.
