@@ -3,5 +3,16 @@
   "bracketSpacing": true,
   "printWidth": 100,
   "sortPackageJson": false,
+  "sortImports": {
+    "groups": [
+      "type",
+      "builtin",
+      "external",
+      ["internal", "subpath"],
+      ["parent", "sibling", "index"],
+      "style",
+      "unknown"
+    ]
+  },
   "ignorePatterns": ["*.md"]
 }

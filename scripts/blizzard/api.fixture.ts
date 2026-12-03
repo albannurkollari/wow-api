@@ -1,8 +1,8 @@
-import { vi } from "vitest";
-
 import type { TokenProvider } from "./auth.ts";
 import type { ApiResponse, BlizzardClient } from "./client.ts";
 import type { RateLimiter } from "./rate-limiter.ts";
+
+import { vi } from "vitest";
 
 /** Two consecutive hourly auction snapshots, as Blizzard sends them in `Last-Modified`. */
 export const SNAPSHOT_TIMES = {

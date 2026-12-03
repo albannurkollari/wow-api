@@ -1,16 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { format } from "oxfmt";
-
-import { CONNECTED_REALMS, CONNECTED_REALM_IDS } from "../src/constants/servers.ts";
+import path from "node:path";
 
 import { kebabCase } from "change-case";
-
-import { loadEnv } from "./env-file.ts";
-import { formatCheapestReport } from "./report.ts";
+import { format } from "oxfmt";
 
 // Constants
 import { DEFAULT_HEADERS, NAMESPACE, NAMESPACES, LOCALE, LOCALES } from "../src/constants/api.ts";
-import path from "node:path";
+import { CONNECTED_REALMS, CONNECTED_REALM_IDS } from "../src/constants/servers.ts";
+import { loadEnv } from "./env-file.ts";
+import { formatCheapestReport } from "./report.ts";
 
 loadEnv();
 

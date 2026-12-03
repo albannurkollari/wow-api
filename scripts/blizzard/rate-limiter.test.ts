@@ -1,7 +1,9 @@
+import type { RateLimiter } from "./rate-limiter.ts";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { useFakeClock } from "../clock.fixture.ts";
-import { type RateLimiter, createRateLimiter } from "./rate-limiter.ts";
+import { createRateLimiter } from "./rate-limiter.ts";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
