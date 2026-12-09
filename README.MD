@@ -22,7 +22,7 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm query <ids> [-a\|-c\|-i\|-r]` | Query auctions, commodities, items or realms  |
 | `pnpm watch:ah [--once]`    | Watch every EU auction house and alert on cheap listings |
 | `pnpm wow-login`           | Log in to Battle.net, save your characters, pick whose recipes to track |
-| `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist |
+| `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist (`--archive` to drop some) |
 | `pnpm ah-where`            | Rank the realms to buy the watched recipes on, from the last sweep |
 
 ## Auction house watcher
@@ -95,8 +95,11 @@ and the characters.
 
 One crafter per recipe is enough: a recipe any of your characters has learnt, tracked or not, is
 never watched for another, in any profession. Characters from `pnpm wow-login` that you don't track
-count too, from level 10 on, since the API has no profile below it. Recipes waiting unlearnt in
-bags or the bank don't count, since the API can't see them.
+count too, from level 10 on, since the API has no profile below it.
+
+`pnpm wow-recipes --archive` moves recipes you no longer want watched to the archive, such as ones
+waiting unlearnt in your bags, which the API can't see. Type part of a name to find it; every item
+teaching the same recipe goes with it. Syncs leave archived recipes there, learnt or not.
 
 The watchlist saves the characters, so later runs need no names: `pnpm wow-recipes` syncs
 them again after you learn recipes. Names you pass join the saved ones; `--remove Name-Realm` drops

@@ -16,6 +16,9 @@ const MIN_PROFILE_LEVEL = 10;
 
 export const watchlistPathOf = (env: Env) => env.WATCHLIST ?? "watchlist.json";
 
+export const archivePathOf = (env: Env) =>
+  watchlistPathOf(env).replace(/(\.json)?$/, ".archive.json");
+
 /** The characters the watchlist tracks recipes for, as `Name-Realm`. */
 export const savedCharacters = async (watchlistPath: string) => {
   const watchlist = (await readJsonIfExists(watchlistPath)) as { characters?: unknown } | undefined;
@@ -39,7 +42,7 @@ const showSharedAuctionHouses = (characters: readonly AccountCharacter[]) => {
  */
 export const syncRecipes = async (env: Env, characters: readonly Character[]) => {
   const watchlistPath = watchlistPathOf(env);
-  const archivePath = watchlistPath.replace(/(\.json)?$/, ".archive.json");
+  const archivePath = archivePathOf(env);
   const watchlist = (await readJsonIfExists(watchlistPath)) ?? {};
 
   const account = await loadAccount(accountPathOf(env));
