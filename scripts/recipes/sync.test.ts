@@ -2,7 +2,7 @@ import type { ProfessionNeeds } from "./recipe-book.ts";
 
 import { describe, expect, it } from "vitest";
 
-import { syncWatchlist } from "./sync.ts";
+import { mergeNeeds, syncWatchlist } from "./sync.ts";
 
 const SPELLTHREAD = { id: 258123, name: "Pattern: Sunfire Silk Spellthread", commodity: false };
 const CUSHION = {
@@ -87,5 +87,58 @@ describe("syncWatchlist", () => {
     expect(() => sync({ items: [{ id: 1 }] })).toThrow(
       "Group the watchlist's items by profession, then expansion, to sync recipes",
     );
+  });
+});
+
+describe("mergeNeeds", () => {
+  const SKEWERS_TWIN = { id: 275273, name: SKEWERS.name, commodity: false };
+
+  it("leaves out a recipe any character has learnt, whatever order they come in", () => {
+    const needs = [
+      {
+        profession: "Cooking",
+        unlearnt: [SKEWERS, SKEWERS_TWIN],
+        learntItemIds: new Set<number>(),
+      },
+      {
+        profession: "Cooking",
+        unlearnt: [],
+        learntItemIds: new Set([SKEWERS.id, SKEWERS_TWIN.id]),
+      },
+    ];
+
+    expect(mergeNeeds(needs)).toEqual([
+      {
+        profession: "Cooking",
+        unlearnt: [],
+        learntItemIds: new Set([SKEWERS.id, SKEWERS_TWIN.id]),
+      },
+    ]);
+    expect(mergeNeeds(needs.toReversed())).toEqual(mergeNeeds(needs));
+  });
+
+  it("lists a recipe several characters lack once", () => {
+    expect(
+      mergeNeeds([
+        { profession: "Tailoring", unlearnt: [SPELLTHREAD], learntItemIds: new Set([100]) },
+        { profession: "Tailoring", unlearnt: [SPELLTHREAD, CUSHION], learntItemIds: new Set() },
+        { profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() },
+      ]),
+    ).toEqual([
+      { profession: "Tailoring", unlearnt: [SPELLTHREAD, CUSHION], learntItemIds: new Set([100]) },
+      { profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() },
+    ]);
+  });
+
+  it("counts what other characters know, but only in professions being synced", () => {
+    expect(
+      mergeNeeds(
+        [{ profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() }],
+        [
+          { profession: "Cooking", learntItemIds: new Set([SKEWERS.id]) },
+          { profession: "Fishing", learntItemIds: new Set([244816]) },
+        ],
+      ),
+    ).toEqual([{ profession: "Cooking", unlearnt: [], learntItemIds: new Set([SKEWERS.id]) }]);
   });
 });

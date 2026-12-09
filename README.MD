@@ -93,6 +93,11 @@ under its profession, then `Midnight`. Recipes they've learnt move to `watchlist
 keeping their settings; the watcher doesn't read that file. Run without names, it asks for a realm
 and the characters.
 
+One crafter per recipe is enough: a recipe any of your characters has learnt, tracked or not, is
+never watched for another, in any profession. Characters from `pnpm wow-login` that you don't track
+count too, from level 10 on, since the API has no profile below it. Recipes waiting unlearnt in
+bags or the bank don't count, since the API can't see them.
+
 The watchlist saves the characters, so later runs need no names: `pnpm wow-recipes` syncs
 them again after you learn recipes. Names you pass join the saved ones; `--remove Name-Realm` drops
 one, and `--realm` sets the realm for names written without one. Only each character's own

@@ -88,31 +88,52 @@ export const createRecipeBook = (
     return binding === undefined || TRADABLE_BINDINGS.has(binding);
   };
 
-  const needsOf = async (character: Character): Promise<ProfessionNeeds[]> => {
-    const profile = await getData<Profile>(client, professionsPath(character), {
-      namespace: "profile",
-    });
-    const tiers = [...(profile.primaries ?? []), ...(profile.secondaries ?? [])].flatMap(
-      ({ profession, tiers = [] }) =>
-        tiers
-          .filter(({ tier }) => tier.name.startsWith(`${expansion} `))
-          .map(({ tier, known_recipes = [] }) => ({ profession, tier, known: known_recipes })),
+  /** The character's tiers of the expansion, each with the recipes it knows. */
+  const tiersOf = async (character: Character) => {
+    const { primaries = [], secondaries = [] } = await getData<Profile>(
+      client,
+      professionsPath(character),
+      { namespace: "profile" },
+    );
+    return [...primaries, ...secondaries].flatMap(({ profession, tiers = [] }) =>
+      tiers
+        .filter(({ tier }) => tier.name.startsWith(`${expansion} `))
+        .map(({ tier, known_recipes = [] }) => ({ profession, tier, known: known_recipes })),
+    );
+  };
+
+  /** Every item teaching one of the recipes; one recipe can have several, all tradable alike. */
+  const itemsTeaching = async (profession: Ref) => {
+    const itemsByRecipe = Map.groupBy(
+      (await (catalogue ??= fetchCatalogue())).filter(
+        (item) => item.profession === profession.name,
+      ),
+      ({ name }) => taughtRecipe(name),
+    );
+    return (recipes: readonly Ref[]) =>
+      recipes.flatMap(({ name }) => itemsByRecipe.get(name) ?? []);
+  };
+
+  /**
+   * The recipe items a character has learnt, in every profession. Fewer calls than `needsOf`, for
+   * characters whose recipes only count as already covered.
+   */
+  const learntOf = async (character: Character) =>
+    Promise.all(
+      (await tiersOf(character)).map(async ({ profession, known }) => ({
+        profession: profession.name,
+        learntItemIds: new Set((await itemsTeaching(profession))(known).map(({ id }) => id)),
+      })),
     );
 
-    return Promise.all(
-      tiers.map(async ({ profession, tier, known }) => {
+  const needsOf = async (character: Character): Promise<ProfessionNeeds[]> =>
+    Promise.all(
+      (await tiersOf(character)).map(async ({ profession, tier, known }) => {
         const { categories = [] } = await getStatic<SkillTier>(
           `/profession/${profession.id}/skill-tier/${tier.id}`,
         );
-        const itemsByRecipe = Map.groupBy(
-          (await (catalogue ??= fetchCatalogue())).filter(
-            (item) => item.profession === profession.name,
-          ),
-          ({ name }) => taughtRecipe(name),
-        );
         const knownIds = new Set(known.map(({ id }) => id));
-        const itemsOf = (recipes: readonly Ref[]) =>
-          recipes.flatMap(({ name }) => itemsByRecipe.get(name) ?? []);
+        const itemsOf = await itemsTeaching(profession);
         const recipes = categories.flatMap(({ recipes = [] }) => recipes);
         const candidates = itemsOf(recipes.filter(({ id }) => !knownIds.has(id)));
         const tradable = await Promise.all(candidates.map(({ id }) => isTradable(id)));
@@ -126,7 +147,6 @@ export const createRecipeBook = (
         };
       }),
     );
-  };
 
-  return { needsOf };
+  return { needsOf, learntOf };
 };

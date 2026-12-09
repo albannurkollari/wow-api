@@ -31,6 +31,33 @@ const withEntries = (groups: Groups, profession: string, expansion: string, entr
 
 const describeEntry = ({ id, note }: Entry) => note ?? `Item ${id}`;
 
+type Learnt = Pick<ProfessionNeeds, "profession" | "learntItemIds">;
+
+/**
+ * One profession's needs across every character: a recipe any of them has learnt, or that
+ * `alsoLearnt` says another character knows, is needed by none. Professions only `alsoLearnt`
+ * mentions are left out, since no synced character practises them.
+ */
+export const mergeNeeds = (
+  needs: readonly ProfessionNeeds[],
+  alsoLearnt: readonly Learnt[] = [],
+): ProfessionNeeds[] =>
+  [...Map.groupBy(needs, ({ profession }) => profession)].map(([profession, ofProfession]) => {
+    const learntItemIds = new Set(
+      [...ofProfession, ...alsoLearnt.filter((other) => other.profession === profession)].flatMap(
+        (learnt) => [...learnt.learntItemIds],
+      ),
+    );
+    const unlearnt = ofProfession
+      .flatMap((need) => need.unlearnt)
+      .filter(
+        ({ id }, index, all) =>
+          !learntItemIds.has(id) && all.findIndex((other) => other.id === id) === index,
+      );
+
+    return { profession, unlearnt, learntItemIds };
+  });
+
 type SyncOptions = {
   watchlist: unknown;
   archive: unknown;
