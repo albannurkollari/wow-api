@@ -41,7 +41,7 @@ Each dotted arrow is a request to Blizzard, and every request goes through one r
 
 ```mermaid
 flowchart TD
-  subgraph machine["💻 Your machine: pnpm watch:ah"]
+  subgraph machine["💻 Your machine: pnpm ah-watch"]
     start([Start]) --> load["Load keys from .env.local<br/>and items from watchlist.json"]
     load --> token["Get an access token"]
     token --> names["Look up item names"]

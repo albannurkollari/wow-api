@@ -20,14 +20,14 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm format`               | Format with oxfmt (`format:check` to only check)      |
 | `pnpm wow-token`           | Fetch a Battle.net client token into `.env.local`     |
 | `pnpm query <ids> [-a\|-c\|-i\|-r]` | Query auctions, commodities, items or realms  |
-| `pnpm watch:ah [--once]`    | Watch every EU auction house and alert on cheap listings |
+| `pnpm ah-watch [--once]`    | Watch every EU auction house and alert on cheap listings |
 | `pnpm wow-login`           | Log in to Battle.net, save your characters, pick whose recipes to track |
 | `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist (`--archive` to drop some) |
 | `pnpm ah-where`            | Rank the realms to buy the watched recipes on, from the last sweep |
 
 ## Auction house watcher
 
-`pnpm watch:ah` keeps running and checks once a minute whether Blizzard has published a new
+`pnpm ah-watch` keeps running and checks once a minute whether Blizzard has published a new
 auction snapshot (about once an hour). When it has, it reads every EU connected realm, and the
 commodity market if you watch commodities, and alerts you about listings well under their usual price.
 It reports each listing once. `--once` runs a single check and exits.

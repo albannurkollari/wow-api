@@ -17,7 +17,7 @@ export const saveLastSweep = (filePath: string, sweep: LastSweep) => writeJson(f
 export const loadLastSweep = async (filePath: string) => {
   const sweep = (await readJsonIfExists(filePath)) as LastSweep | undefined;
   if (!sweep) {
-    throw new Error(`No sweep saved in ${filePath} yet: let pnpm watch:ah sweep a snapshot first`);
+    throw new Error(`No sweep saved in ${filePath} yet: let pnpm ah-watch sweep a snapshot first`);
   }
 
   return sweep;
