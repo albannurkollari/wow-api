@@ -4,16 +4,7 @@ import type { AccountCharacter, WowAccount } from "./blizzard/account.ts";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import {
-  autocompleteMultiselect,
-  cancel,
-  intro,
-  isCancel,
-  log,
-  outro,
-  select,
-  spinner,
-} from "@clack/prompts";
+import { autocompleteMultiselect, intro, log, outro, select, spinner } from "@clack/prompts";
 
 import {
   accountPathOf,
@@ -26,6 +17,7 @@ import { fetchAccounts } from "./blizzard/account.ts";
 import { exchangeCode, listenForCode, loginUrl } from "./blizzard/login.ts";
 import { loadEnv, requireEnv } from "./env-file.ts";
 import { fuzzyMatches } from "./fuzzy.ts";
+import { answered } from "./prompts.ts";
 import { formatCharacter, parseCharacters } from "./recipes/characters.ts";
 import { savedCharacters, syncRecipes, watchlistPathOf } from "./recipes/run.ts";
 
@@ -49,15 +41,6 @@ const openInBrowser = (url: string) => {
   spawn(command, args, { stdio: "ignore", detached: true })
     .on("error", () => {})
     .unref();
-};
-
-/** Ctrl+C or Esc at any prompt ends the run before anything is saved. */
-const answered = <T>(answer: T): Exclude<T, symbol> => {
-  if (isCancel(answer)) {
-    cancel("Nothing saved.");
-    process.exit(0);
-  }
-  return answer as Exclude<T, symbol>;
 };
 
 const logIn = async (): Promise<WowAccount[]> => {

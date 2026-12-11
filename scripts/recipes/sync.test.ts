@@ -2,7 +2,7 @@ import type { ProfessionNeeds } from "./recipe-book.ts";
 
 import { describe, expect, it } from "vitest";
 
-import { syncWatchlist } from "./sync.ts";
+import { archiveItems, mergeNeeds, syncWatchlist, watchedItems } from "./sync.ts";
 
 const SPELLTHREAD = { id: 258123, name: "Pattern: Sunfire Silk Spellthread", commodity: false };
 const CUSHION = {
@@ -75,6 +75,12 @@ describe("syncWatchlist", () => {
     expect(sync(watchlist, archive).archive).toEqual(archive);
   });
 
+  it("leaves an archived recipe archived, learnt or not", () => {
+    const archive = { items: { Cooking: { Midnight: [{ id: SKEWERS.id, note: SKEWERS.name }] } } };
+
+    expect(sync(WATCHLIST, archive).watchlist.items.Cooking).toEqual({ Midnight: [] });
+  });
+
   it("leaves the files it was given untouched", () => {
     const watchlist = structuredClone(WATCHLIST);
 
@@ -87,5 +93,109 @@ describe("syncWatchlist", () => {
     expect(() => sync({ items: [{ id: 1 }] })).toThrow(
       "Group the watchlist's items by profession, then expansion, to sync recipes",
     );
+  });
+});
+
+describe("mergeNeeds", () => {
+  const SKEWERS_TWIN = { id: 275273, name: SKEWERS.name, commodity: false };
+
+  it("leaves out a recipe any character has learnt, whatever order they come in", () => {
+    const needs = [
+      {
+        profession: "Cooking",
+        unlearnt: [SKEWERS, SKEWERS_TWIN],
+        learntItemIds: new Set<number>(),
+      },
+      {
+        profession: "Cooking",
+        unlearnt: [],
+        learntItemIds: new Set([SKEWERS.id, SKEWERS_TWIN.id]),
+      },
+    ];
+
+    expect(mergeNeeds(needs)).toEqual([
+      {
+        profession: "Cooking",
+        unlearnt: [],
+        learntItemIds: new Set([SKEWERS.id, SKEWERS_TWIN.id]),
+      },
+    ]);
+    expect(mergeNeeds(needs.toReversed())).toEqual(mergeNeeds(needs));
+  });
+
+  it("lists a recipe several characters lack once", () => {
+    expect(
+      mergeNeeds([
+        { profession: "Tailoring", unlearnt: [SPELLTHREAD], learntItemIds: new Set([100]) },
+        { profession: "Tailoring", unlearnt: [SPELLTHREAD, CUSHION], learntItemIds: new Set() },
+        { profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() },
+      ]),
+    ).toEqual([
+      { profession: "Tailoring", unlearnt: [SPELLTHREAD, CUSHION], learntItemIds: new Set([100]) },
+      { profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() },
+    ]);
+  });
+
+  it("counts what other characters know, but only in professions being synced", () => {
+    expect(
+      mergeNeeds(
+        [{ profession: "Cooking", unlearnt: [SKEWERS], learntItemIds: new Set() }],
+        [
+          { profession: "Cooking", learntItemIds: new Set([SKEWERS.id]) },
+          { profession: "Fishing", learntItemIds: new Set([244816]) },
+        ],
+      ),
+    ).toEqual([{ profession: "Cooking", unlearnt: [], learntItemIds: new Set([SKEWERS.id]) }]);
+  });
+});
+
+describe("watchedItems", () => {
+  it("lists every watched item with the groups it sits in", () => {
+    expect(watchedItems(WATCHLIST)).toEqual([
+      { id: 258123, label: `${SPELLTHREAD.name} · Tailoring / Midnight` },
+      { id: 100, label: `${KNOWN_THREAD.note} · Tailoring / Midnight` },
+      { id: 5, label: "Item 5 · Tailoring / The War Within" },
+      { id: 210796, label: "Item 210796 · Herbs" },
+    ]);
+  });
+});
+
+describe("archiveItems", () => {
+  const TWIN = { id: 275273, note: SKEWERS.name };
+  const WATCHED = {
+    characters: ["Erenndriel-Ravencrest"],
+    items: {
+      Cooking: { Midnight: [{ id: SKEWERS.id, note: SKEWERS.name, maxPrice: 29000 }, TWIN] },
+      Herbs: [{ id: 210796 }],
+    },
+  };
+
+  it("moves the picked items to the same groups of the archive, with every item teaching their recipe", () => {
+    const archive = { items: { Tailoring: { Midnight: [KNOWN_THREAD] } } };
+
+    expect(archiveItems(WATCHED, archive, new Set([TWIN.id]))).toEqual({
+      watchlist: {
+        characters: ["Erenndriel-Ravencrest"],
+        items: { Cooking: { Midnight: [] }, Herbs: [{ id: 210796 }] },
+      },
+      archive: {
+        items: {
+          Tailoring: { Midnight: [KNOWN_THREAD] },
+          Cooking: { Midnight: [{ id: SKEWERS.id, note: SKEWERS.name, maxPrice: 29000 }, TWIN] },
+        },
+      },
+      moved: [SKEWERS.name, SKEWERS.name],
+    });
+  });
+
+  it("moves an item without a note alone", () => {
+    const { watchlist, archive } = archiveItems(WATCHED, undefined, new Set([210796]));
+
+    expect(watchlist.items).toEqual({ ...WATCHED.items, Herbs: [] });
+    expect(archive.items).toEqual({ Herbs: [{ id: 210796 }] });
+  });
+
+  it("archives nothing when nothing is picked", () => {
+    expect(archiveItems(WATCHED, undefined, new Set()).moved).toEqual([]);
   });
 });

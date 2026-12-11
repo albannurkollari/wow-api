@@ -1,3 +1,4 @@
+import type { AccountCharacter } from "../blizzard/account.ts";
 import type { Env } from "../env-file.ts";
 import type { Character } from "./characters.ts";
 
@@ -5,13 +6,18 @@ import { CONNECTED_REALMS } from "../../src/constants/servers.ts";
 import { accountPathOf, loadAccount, sharedAuctionHouses } from "../account-file.ts";
 import { createClientFromEnv } from "../blizzard/setup.ts";
 import { readJsonIfExists, writeJson } from "../files.ts";
-import { formatCharacter } from "./characters.ts";
+import { formatCharacter, professionsPath } from "./characters.ts";
 import { createRecipeBook } from "./recipe-book.ts";
-import { syncWatchlist } from "./sync.ts";
+import { mergeNeeds, syncWatchlist } from "./sync.ts";
 
 const EXPANSION = "Midnight";
+// Below it, the Profile API answers 404 for a character, as for one that doesn't exist.
+const MIN_PROFILE_LEVEL = 10;
 
 export const watchlistPathOf = (env: Env) => env.WATCHLIST ?? "watchlist.json";
+
+export const archivePathOf = (env: Env) =>
+  watchlistPathOf(env).replace(/(\.json)?$/, ".archive.json");
 
 /** The characters the watchlist tracks recipes for, as `Name-Realm`. */
 export const savedCharacters = async (watchlistPath: string) => {
@@ -20,9 +26,7 @@ export const savedCharacters = async (watchlistPath: string) => {
 };
 
 /** Shows which characters share an auction house, where a low one might as well go. */
-const showSharedAuctionHouses = async (env: Env) => {
-  const { characters } = await loadAccount(accountPathOf(env));
-
+const showSharedAuctionHouses = (characters: readonly AccountCharacter[]) => {
   for (const sharing of sharedAuctionHouses(characters, CONNECTED_REALMS)) {
     const realms = [...new Set(sharing.map(({ realmName }) => realmName))].join(" / ");
     console.log(`\n${realms}\n${"─".repeat(realms.length)}`);
@@ -38,23 +42,36 @@ const showSharedAuctionHouses = async (env: Env) => {
  */
 export const syncRecipes = async (env: Env, characters: readonly Character[]) => {
   const watchlistPath = watchlistPathOf(env);
-  const archivePath = watchlistPath.replace(/(\.json)?$/, ".archive.json");
+  const archivePath = archivePathOf(env);
   const watchlist = (await readJsonIfExists(watchlistPath)) ?? {};
+
+  const account = await loadAccount(accountPathOf(env));
+  // Account characters carry the realm's slug and tracked ones its name; their paths agree.
+  const tracked = new Set(characters.map(professionsPath));
+  const others = account.characters.filter(
+    (character) => character.level >= MIN_PROFILE_LEVEL && !tracked.has(professionsPath(character)),
+  );
 
   console.log(`🔎 Checking ${EXPANSION} recipes of ${characters.map(formatCharacter).join(", ")}…`);
   const book = createRecipeBook(
     createClientFromEnv(env, () => {}),
     { expansion: EXPANSION },
   );
-  const needs = await Promise.all(
-    // A character that can't be read keeps its professions' groups as they are.
-    characters.map((character) =>
-      book.needsOf(character).catch((error: unknown) => {
-        console.error(`⚠️ Skipped ${formatCharacter(character)}: ${String(error)}`);
-        return [];
-      }),
-    ),
-  );
+  // A character that can't be read counts for nothing, rather than stopping the sync.
+  const readEach = <T>(of: readonly Character[], read: (character: Character) => Promise<T[]>) =>
+    Promise.all(
+      of.map((character) =>
+        read(character).catch((error: unknown) => {
+          console.error(`⚠️ Skipped ${formatCharacter(character)}: ${String(error)}`);
+          return [];
+        }),
+      ),
+    );
+  const needs = await readEach(characters, book.needsOf);
+  if (others.length) {
+    console.log(`🔎 Checking which recipes ${others.length} more characters already know…`);
+  }
+  const knownByOthers = await readEach(others, book.learntOf);
 
   const {
     watchlist: synced,
@@ -63,7 +80,7 @@ export const syncRecipes = async (env: Env, characters: readonly Character[]) =>
   } = syncWatchlist({
     watchlist,
     archive: await readJsonIfExists(archivePath),
-    needs: needs.flat(),
+    needs: mergeNeeds(needs.flat(), knownByOthers.flat()),
     expansion: EXPANSION,
   });
   await writeJson(watchlistPath, { ...synced, characters: characters.map(formatCharacter) });
@@ -75,5 +92,5 @@ export const syncRecipes = async (env: Env, characters: readonly Character[]) =>
     archived.forEach((name) => console.log(`  → archive: ${name}`));
   }
   console.log(`\n✅ Saved ${watchlistPath}`);
-  await showSharedAuctionHouses(env);
+  showSharedAuctionHouses(account.characters);
 };

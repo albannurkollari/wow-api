@@ -107,6 +107,46 @@ describe("createRecipeBook", () => {
     ]);
   });
 
+  it("finds every item teaching a known recipe of the expansion, in every profession", async () => {
+    const { client, queue } = createFakeClient();
+    queue(
+      PROFILE,
+      buildOkResponse({
+        primaries: [
+          {
+            profession: { id: 197, name: "Tailoring" },
+            tiers: [tier(2900, "Midnight Tailoring", [recipe(1, "Known Thread")])],
+          },
+        ],
+        secondaries: [
+          {
+            profession: { id: 185, name: "Cooking" },
+            tiers: [
+              tier(2541, "Dragon Isles Cooking", [recipe(7, "Old Stew")]),
+              tier(2950, "Midnight Cooking", [recipe(10, "Sweet-And-Sour Skewers")]),
+            ],
+          },
+        ],
+      }),
+    );
+    queue(
+      "/search/item",
+      buildOkResponse({
+        results: [
+          catalogueItem(100, "Pattern: Known Thread", "Tailoring"),
+          catalogueItem(275273, "Recipe: Sweet-And-Sour Skewers", "Cooking"),
+          catalogueItem(278331, "Recipe: Sweet-And-Sour Skewers", "Cooking"),
+        ],
+      }),
+    );
+    const book = createRecipeBook(client, { expansion: "Midnight" });
+
+    expect(await book.learntOf(ERENNDRIEL)).toEqual([
+      { profession: "Tailoring", learntItemIds: new Set([100]) },
+      { profession: "Cooking", learntItemIds: new Set([275273, 278331]) },
+    ]);
+  });
+
   it("reads the recipe catalogue page by page, once for every character", async () => {
     const { client, get, queue } = setup();
     queue(

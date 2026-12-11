@@ -25,7 +25,7 @@ describe("saveLastSweep and loadLastSweep", () => {
 
   it("says how to get a sweep when none is saved", async () => {
     await expect(loadLastSweep(pathTo("missing.json"))).rejects.toThrow(
-      "let pnpm watch:ah sweep a snapshot first",
+      "let pnpm ah-watch sweep a snapshot first",
     );
   });
 });
