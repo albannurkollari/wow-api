@@ -6,7 +6,7 @@ import { CONNECTED_REALMS } from "../src/constants/servers.ts";
 import { fetchRealms } from "./blizzard/realms.ts";
 import { createClientFromEnv } from "./blizzard/setup.ts";
 import { loadEnv } from "./env-file.ts";
-import { createNotifiers, notifyAll } from "./notify/registry.ts";
+import { createNotifiers, notifyOrWarn } from "./notify/registry.ts";
 import { loadItemNames } from "./watch/item-names.ts";
 import { saveLastSweep } from "./watch/last-sweep.ts";
 import { loadPriceHistory } from "./watch/price-history.ts";
@@ -28,11 +28,7 @@ const client = createClientFromEnv(env, log);
 const notifiers = createNotifiers(env.NOTIFIERS ?? "console", env);
 const watchlist = await loadWatchlist(env.WATCHLIST ?? "watchlist.json");
 
-const notify = async (report: Report) => {
-  for (const { notifier, error } of await notifyAll(notifiers, report)) {
-    console.error(`⚠️ ${notifier} could not deliver the alert:`, error);
-  }
-};
+const notify = (report: Report) => notifyOrWarn(notifiers, report);
 
 const itemNames = await loadItemNames(client, watchlist, env.ITEM_NAMES ?? "item-names.json", log);
 // Without them, alerts fall back to each realm's slug.

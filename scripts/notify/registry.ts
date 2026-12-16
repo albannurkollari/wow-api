@@ -57,3 +57,10 @@ export const notifyAll = async (notifiers: Notifier[], report: Report) => {
 
   return failures.flat();
 };
+
+/** Like `notifyAll`, but tells each failure on stderr instead of returning it. */
+export const notifyOrWarn = async (notifiers: Notifier[], report: Report) => {
+  for (const { notifier, error } of await notifyAll(notifiers, report)) {
+    console.error(`⚠️ ${notifier} could not deliver the alert:`, error);
+  }
+};
