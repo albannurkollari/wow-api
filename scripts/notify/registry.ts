@@ -6,7 +6,17 @@ import { createConsoleNotifier } from "./console.ts";
 import { createDiscordNotifier } from "./discord.ts";
 import { DETAILS } from "./types.ts";
 
-type NotifierFactory = (env: Env) => Notifier;
+/** Where a script's Discord messages go, so each can post to its own channel. */
+export type DiscordChannel = {
+  /** The `.env.local` key holding the channel's webhook URL. */
+  webhookKey: string;
+  /** The sender's name in the channel. */
+  username?: string;
+};
+
+const AUCTION_ALERTS: DiscordChannel = { webhookKey: "DISCORD_WEBHOOK_URL" };
+
+type NotifierFactory = (env: Env, channel: DiscordChannel) => Notifier;
 
 const isDetail = (value: string): value is Detail => (DETAILS as readonly string[]).includes(value);
 
@@ -22,13 +32,20 @@ export const parseDetail = (value: string | undefined, fallback: Detail): Detail
 // Adding a receiver means adding a factory here; nothing else needs to know about it.
 export const NOTIFIER_FACTORIES: Record<string, NotifierFactory> = {
   console: (env) => createConsoleNotifier(parseDetail(env.REPORT_DETAIL, "normal")),
-  discord: (env) => createDiscordNotifier({ webhookUrl: requireEnv(env, "DISCORD_WEBHOOK_URL") }),
+  discord: (env, { webhookKey, username }) =>
+    createDiscordNotifier({
+      webhookUrl: requireEnv(env, webhookKey),
+      ...(username && { username }),
+    }),
 };
 
 export const createNotifiers = (
   names: string,
   env: Env,
-  factories: Record<string, NotifierFactory> = NOTIFIER_FACTORIES,
+  {
+    factories = NOTIFIER_FACTORIES,
+    discord = AUCTION_ALERTS,
+  }: { factories?: Record<string, NotifierFactory>; discord?: DiscordChannel } = {},
 ): Notifier[] =>
   names
     .split(",")
@@ -42,7 +59,7 @@ export const createNotifiers = (
         );
       }
 
-      return factory(env);
+      return factory(env, discord);
     });
 
 export const notifyAll = async (notifiers: Notifier[], report: Report) => {

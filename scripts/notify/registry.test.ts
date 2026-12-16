@@ -19,13 +19,13 @@ describe("createNotifiers", () => {
   };
 
   it("builds every listed notifier, ignoring spaces and empty entries", () => {
-    const notifiers = createNotifiers(" first, ,second ", {}, factories);
+    const notifiers = createNotifiers(" first, ,second ", {}, { factories });
 
     expect(notifiers.map(({ name }) => name)).toEqual(["first", "second"]);
   });
 
   it("names the available notifiers when one is unknown", () => {
-    expect(() => createNotifiers("first,sms", {}, factories)).toThrow(
+    expect(() => createNotifiers("first,sms", {}, { factories })).toThrow(
       'Unknown notifier "sms". Available: first, second',
     );
   });
