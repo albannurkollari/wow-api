@@ -42,7 +42,11 @@ const setup = (watchlist: WatchedItem[] = [WATCHED.spellthread]) => {
   const log = vi.fn<(message: string) => void>();
   const onSnapshot = vi.fn<(lastModified: string | undefined) => Promise<void>>(async () => {});
   const onSweep = vi.fn<
-    (listings: readonly Listing[], lastModified: string | undefined) => Promise<void>
+    (
+      listings: readonly Listing[],
+      lastModified: string | undefined,
+      auctionCounts: ReadonlyMap<number, number>,
+    ) => Promise<void>
   >(async () => {});
   const history = {
     recordedLowsOf: vi.fn<PriceHistory["recordedLowsOf"]>((itemId) =>
@@ -134,6 +138,10 @@ describe("createAuctionWatcher", () => {
     expect(onSweep).toHaveBeenCalledWith(
       [expect.objectContaining({ auctionId: 1 }), expect.objectContaining({ auctionId: 2 })],
       SNAPSHOT_TIMES.current,
+      new Map([
+        [581, 1],
+        [1084, 1],
+      ]),
     );
     expect(log).toHaveBeenCalledWith("⚠️ Could not save the sweep: Error: disk full");
     expect(notify).toHaveBeenCalledTimes(1);

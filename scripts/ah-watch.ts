@@ -53,7 +53,7 @@ const watcher = createAuctionWatcher({
       console.error("⚠️ Could not log the snapshot:", error),
     ),
   // pnpm ah-where reads it back, with the names, so it needs no API calls.
-  onSweep: (listings, lastModified) => {
+  onSweep: (listings, lastModified, auctionCounts) => {
     const slugs = new Set(listings.flatMap(({ realms: slugs }) => slugs));
     return saveLastSweep(lastSweepPath, {
       sweptAt: new Date().toISOString(),
@@ -63,6 +63,8 @@ const watcher = createAuctionWatcher({
         items: [...itemNames],
         realms: [...realms].filter(([slug]) => slugs.has(slug)),
       },
+      // pnpm wow-realms tells how busy each connected realm is by it.
+      auctionCounts: [...auctionCounts],
     });
   },
 });
