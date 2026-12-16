@@ -1,3 +1,4 @@
+import type { AccountCharacter } from "../blizzard/account.ts";
 import type { Realm } from "../blizzard/realms.ts";
 import type { Detail, LinkedLine, Report } from "../notify/types.ts";
 import type { AuctionSource, ItemMarket, Listing } from "./deals.ts";
@@ -6,6 +7,7 @@ import type { Importance } from "./watchlist.ts";
 
 import { capitalCase } from "change-case";
 
+import { charactersOn, summarizeCharacters } from "../account-file.ts";
 import { CREDIT, formatThousands, plural } from "../notify/wording.ts";
 import { taughtRecipe } from "../recipes/recipe-book.ts";
 import { DEFAULT_IMPORTANCE } from "./watchlist.ts";
@@ -38,17 +40,14 @@ const wowheadItemUrl = (id: number) => `https://www.wowhead.com/item=${id}`;
 const placeOf = (
   { connectedRealmId, realms: slugs }: AuctionSource,
   realms: Names["realms"],
-  homeRealms: ReadonlyMap<string, number> = new Map(),
+  buyers: readonly AccountCharacter[],
 ) => {
   if (connectedRealmId === undefined) return COMMODITY_MARKET;
 
   const nameOf = (slug: string) => realms.get(slug) ?? { name: capitalCase(slug), russian: false };
-  // The realm the player logs into is the name they look for, so the one with most characters wins.
-  const home = slugs
-    .filter((slug) => homeRealms.has(slug))
-    .toSorted((a, b) => (homeRealms.get(b) ?? 0) - (homeRealms.get(a) ?? 0))
-    .at(0);
-  if (home) return nameOf(home);
+  // The realm the player logs into is the name they look for: that of the character named with it.
+  const [buyer] = buyers;
+  if (buyer) return nameOf(buyer.realm);
 
   const named = slugs.map(nameOf);
   // Russian realms are the hardest to find in the game's realm list.
@@ -66,14 +65,28 @@ const MARKS = [
 // The bullet tells how much a recipe matters; the usual one means medium.
 const BULLETS: Record<Importance, string | undefined> = { 3: "⭐", 2: undefined, 1: "◦" };
 
-type Offer = { deal: Listing; place: Realm; market?: ItemMarket | undefined; isNew?: boolean };
+type Offer = {
+  deal: Listing;
+  place: Realm;
+  /** The player's characters who can buy it straight away, highest first. */
+  buyers: readonly AccountCharacter[];
+  market?: ItemMarket | undefined;
+  isNew?: boolean;
+};
 
 /** Map.groupBy never makes an empty group, so each has a first item. */
 const groupsOf = <T, K>(items: readonly T[], keyOf: (item: T) => K) =>
   [...Map.groupBy(items, keyOf).values()] as [T, ...T[]][];
 
+// At one price, where a character of the player's can buy beats where one would need making.
 const cheaperFirst = (a: Offer, b: Offer) =>
-  a.deal.price - b.deal.price || Number(a.place.russian) - Number(b.place.russian);
+  a.deal.price - b.deal.price ||
+  Number(!a.buyers.length) - Number(!b.buyers.length) ||
+  Number(a.place.russian) - Number(b.place.russian);
+
+/** The place, and the player's highest character who can buy there. */
+const describePlace = ({ place, buyers }: Offer) =>
+  buyers.length ? `${place.name} 🏠 ${summarizeCharacters(buyers)}` : place.name;
 
 const importanceOf = ({ market }: Offer) => market?.item.importance ?? DEFAULT_IMPORTANCE;
 
@@ -136,7 +149,6 @@ const recipeOf = (offer: Offer, itemNames: Names["items"]) => {
 const describeOffer = (offer: Offer, itemNames: Names["items"], detail: Detail): LinkedLine => {
   const {
     deal: { price },
-    place,
     market,
   } = offer;
   const discount = discountOf(price, market);
@@ -152,7 +164,7 @@ const describeOffer = (offer: Offer, itemNames: Names["items"], detail: Detail):
     ...(bullet && { bullet }),
     ...(prefix && { prefix }),
     ...recipe,
-    suffix: ` · ${place.name} · **${formatPrice(price)}${discount === undefined ? "" : describeChange(discount)}**${detail === "thin" ? "" : describeHistory(market, detail)}`,
+    suffix: ` · ${describePlace(offer)} · **${formatPrice(price)}${discount === undefined ? "" : describeChange(discount)}**${detail === "thin" ? "" : describeHistory(market, detail)}`,
   };
 };
 
@@ -172,121 +184,128 @@ const describeOfferThere = (offer: Offer, itemNames: Names["items"]): LinkedLine
   };
 };
 
-/** Builds reports that any receiver can tell at its own detail. */
-export const createReporter = (names: Names) => ({
-  /**
-   * Every watched item at its cheapest price, one section per profession, the more important
-   * first and the best deals within them. The `fresh` listings, the reason it is sent, are marked new.
-   */
-  prices: (
-    listings: readonly Listing[],
-    markets: readonly ItemMarket[],
-    fresh: readonly Listing[],
-  ): Report | undefined => {
-    if (!listings.length) return undefined;
-
-    const marketOf = new Map(markets.map((market) => [market.item.id, market]));
-    const freshItems = new Set(fresh.map(({ itemId }) => itemId));
-    const offers = listings.map((deal) => ({
+/**
+ * Builds reports that any receiver can tell at its own detail. With the player's `characters`,
+ * each place names the one who can buy there.
+ */
+export const createReporter = (names: Names, characters: readonly AccountCharacter[] = []) => {
+  // The commodity market sells to every realm, so it needs no one in particular.
+  const offerOf = (deal: Listing, market?: ItemMarket, isNew?: boolean): Offer => {
+    const buyers = deal.connectedRealmId === undefined ? [] : charactersOn(deal.realms, characters);
+    return {
       deal,
-      place: placeOf(deal, names.realms),
-      market: marketOf.get(deal.itemId),
-      isNew: freshItems.has(deal.itemId),
-    }));
-    const cheapest = groupsOf(offers, ({ deal }) => deal.itemId).map((itemOffers) =>
-      itemOffers.reduce((best, offer) => (cheaperFirst(offer, best) < 0 ? offer : best)),
-    );
-    const byGroup = [
-      ...Map.groupBy(cheapest, ({ market }) => market?.item.group ?? NO_GROUP),
-    ].toSorted(([a], [b]) => a.localeCompare(b));
+      buyers,
+      place: placeOf(deal, names.realms, buyers),
+      market,
+      ...(isNew !== undefined && { isNew }),
+    };
+  };
 
-    return (detail) => ({
-      title: `🔔 ${freshItems.size} new · ${plural(cheapest.length, "item")}`,
-      sections: byGroup.map(([group, groupOffers]) => ({
-        heading: group,
-        lines: groupOffers
-          .toSorted(moreImportantFirst)
-          .map((offer) => describeOffer(offer, names.items, detail)),
-      })),
-      footer: CREDIT,
-    });
-  },
+  return {
+    /**
+     * Every watched item at its cheapest price, one section per profession, the more important
+     * first and the best deals within them. The `fresh` listings, the reason it is sent, are marked new.
+     */
+    prices: (
+      listings: readonly Listing[],
+      markets: readonly ItemMarket[],
+      fresh: readonly Listing[],
+    ): Report | undefined => {
+      if (!listings.length) return undefined;
 
-  /**
-   * Each recipe on the one realm listing it cheapest, the realms and their recipes ranked by the
-   * gold saved against the usual price. A recipe whose cheapest listing is still over its usual
-   * price is no buy, so it is left out and only counted.
-   */
-  whereToBuy: (
-    markets: readonly ItemMarket[],
-    /** How many of the player's characters each realm holds, by slug. */
-    homeRealms: ReadonlyMap<string, number> = new Map(),
-  ): Report => {
-    // Connected realms share one auction house, so a character on any of them can buy there.
-    const charactersAt = ({ deal }: Offer) =>
-      deal.realms.reduce((count, slug) => count + (homeRealms.get(slug) ?? 0), 0);
+      const marketOf = new Map(markets.map((market) => [market.item.id, market]));
+      const freshItems = new Set(fresh.map(({ itemId }) => itemId));
+      const offers = listings.map((deal) =>
+        offerOf(deal, marketOf.get(deal.itemId), freshItems.has(deal.itemId)),
+      );
+      const cheapest = groupsOf(offers, ({ deal }) => deal.itemId).map((itemOffers) =>
+        itemOffers.reduce((best, offer) => (cheaperFirst(offer, best) < 0 ? offer : best)),
+      );
+      const byGroup = [
+        ...Map.groupBy(cheapest, ({ market }) => market?.item.group ?? NO_GROUP),
+      ].toSorted(([a], [b]) => a.localeCompare(b));
 
-    const cheapest = markets.flatMap((market) => {
-      // The commodity market sells to every realm, so it never decides where to go.
-      const offers = market.listings
-        .filter(({ connectedRealmId }) => connectedRealmId !== undefined)
-        .map((deal) => ({ deal, place: placeOf(deal, names.realms, homeRealms), market }));
-      const [offer] = offers.toSorted(cheaperFirst);
-      return offer ? [offer] : [];
-    });
-    const isBuy = (offer: Offer) => (discountOf(offer.deal.price, offer.market) ?? 0) >= 0;
-    const buys = cheapest.filter(isBuy);
-    const overUsual = cheapest.length - buys.length;
-    const priceOf = ({ deal }: Offer) => deal.price;
-    // The realm saving the most gold in all first, so many fair deals can outweigh one good one.
-    const places = groupsOf(buys, ({ deal }) => deal.connectedRealmId).toSorted(
-      (a, b) => sumOf(b, savingOf) - sumOf(a, savingOf) || sumOf(a, priceOf) - sumOf(b, priceOf),
-    );
-
-    return () => ({
-      title: `🧭 Where to buy · ${plural(buys.length, "recipe")} on ${plural(places.length, "realm")}`,
-      sections: places.map((placeOffers) => {
-        const [{ place }] = placeOffers;
-        const characters = charactersAt(placeOffers[0]);
-
-        return {
-          heading: [
-            characters ? `🏠 ${place.name} (${plural(characters, "character")})` : place.name,
-            plural(placeOffers.length, "recipe"),
-            formatPrice(sumOf(placeOffers, priceOf)),
-            describeSaving(sumOf(placeOffers, savingOf)),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          lines: placeOffers
-            .toSorted(bestDealFirst)
-            .map((offer) => describeOfferThere(offer, names.items)),
-        };
-      }),
-      footer: [
-        overUsual && `${plural(overUsual, "recipe")} left out, over the usual price everywhere`,
-        CREDIT,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    });
-  },
-
-  /** A reminder of what is being watched, sent when the watch starts. */
-  watching: (items: readonly { id: number; group?: string }[]): Report => {
-    const byGroup = [...Map.groupBy(items, ({ group }) => group)];
-
-    return () => ({
-      title: `👀 Watching ${plural(items.length, "item")}`,
-      sections: byGroup.map(([group, groupItems]) => ({
-        ...(group && { heading: group }),
-        lines: groupItems.map(({ id }) => ({
-          text: nameOf(id, names.items),
-          url: wowheadItemUrl(id),
+      return (detail) => ({
+        title: `🔔 ${freshItems.size} new · ${plural(cheapest.length, "item")}`,
+        sections: byGroup.map(([group, groupOffers]) => ({
+          heading: group,
+          lines: groupOffers
+            .toSorted(moreImportantFirst)
+            .map((offer) => describeOffer(offer, names.items, detail)),
         })),
-      })),
-    });
-  },
-});
+        footer: CREDIT,
+      });
+    },
+
+    /**
+     * Each recipe on the one realm listing it cheapest, the realms and their recipes ranked by the
+     * gold saved against the usual price. A recipe whose cheapest listing is still over its usual
+     * price is no buy, so it is left out and only counted.
+     */
+    whereToBuy: (markets: readonly ItemMarket[]): Report => {
+      const cheapest = markets.flatMap((market) => {
+        // The commodity market sells to every realm, so it never decides where to go.
+        const offers = market.listings
+          .filter(({ connectedRealmId }) => connectedRealmId !== undefined)
+          .map((deal) => offerOf(deal, market));
+        const [offer] = offers.toSorted(cheaperFirst);
+        return offer ? [offer] : [];
+      });
+      const isBuy = (offer: Offer) => (discountOf(offer.deal.price, offer.market) ?? 0) >= 0;
+      const buys = cheapest.filter(isBuy);
+      const overUsual = cheapest.length - buys.length;
+      const priceOf = ({ deal }: Offer) => deal.price;
+      // The realm saving the most gold in all first, so many fair deals can outweigh one good one.
+      const places = groupsOf(buys, ({ deal }) => deal.connectedRealmId).toSorted(
+        (a, b) => sumOf(b, savingOf) - sumOf(a, savingOf) || sumOf(a, priceOf) - sumOf(b, priceOf),
+      );
+
+      return () => ({
+        title: `🧭 Where to buy · ${plural(buys.length, "recipe")} on ${plural(places.length, "realm")}`,
+        sections: places.map((placeOffers) => {
+          const [offer] = placeOffers;
+
+          return {
+            heading: [
+              offer.buyers.length
+                ? `🏠 ${offer.place.name} · ${summarizeCharacters(offer.buyers)}`
+                : offer.place.name,
+              plural(placeOffers.length, "recipe"),
+              formatPrice(sumOf(placeOffers, priceOf)),
+              describeSaving(sumOf(placeOffers, savingOf)),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            lines: placeOffers
+              .toSorted(bestDealFirst)
+              .map((offer) => describeOfferThere(offer, names.items)),
+          };
+        }),
+        footer: [
+          overUsual && `${plural(overUsual, "recipe")} left out, over the usual price everywhere`,
+          CREDIT,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    },
+
+    /** A reminder of what is being watched, sent when the watch starts. */
+    watching: (items: readonly { id: number; group?: string }[]): Report => {
+      const byGroup = [...Map.groupBy(items, ({ group }) => group)];
+
+      return () => ({
+        title: `👀 Watching ${plural(items.length, "item")}`,
+        sections: byGroup.map(([group, groupItems]) => ({
+          ...(group && { heading: group }),
+          lines: groupItems.map(({ id }) => ({
+            text: nameOf(id, names.items),
+            url: wowheadItemUrl(id),
+          })),
+        })),
+      });
+    },
+  };
+};
 
 export type Reporter = ReturnType<typeof createReporter>;

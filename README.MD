@@ -126,6 +126,11 @@ In your server, open the channel's settings → Integrations → Webhooks → Ne
 into `DISCORD_WEBHOOK_URL`, and set `NOTIFIERS=console,discord`. For phone push notifications, set
 that channel's notifications to "All Messages" in the Discord app.
 
+Each listing on an auction house where one of your characters from `pnpm wow-login` can buy
+names your highest one there after the realm, such as `Shadowsong 🏠 Ahbustersong 10`, whichever
+realm of the connected realm listed it. At one price, such a realm wins over one where you'd need a
+new character. The watcher reads `account.json` when it starts, so restart it after a new login.
+
 Each snapshot's new listings arrive as one message, a section per profession, at thin detail: item,
 realm and price. A second message follows only when Discord's length limit is reached. The
 console tells the same report at `REPORT_DETAIL`: `normal` adds the 🔥 marks and the usual
@@ -140,9 +145,10 @@ recipe outranks 97% off an 8g one. A recipe still over its usual price everywher
 is left out and only counted. It reads the latest sweep the watcher saved to `last-sweep.json` and
 the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
 is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
-knows them, with the English name after. 🏠 marks a realm where your characters from `pnpm wow-login` can buy
-straight away, counting those on any realm connected to it, and names it after the connected realm
-holding the most of them.
+knows them, with the English name after. 🏠 marks a realm where a character of yours from `pnpm wow-login` can buy
+straight away, on any realm connected to it, and names your highest one there and how many more
+you have, such as `🏠 Shadowsong · Ahbustersong 10` for a listing on Aszune. The realm is named
+after that character's.
 
 ### Adding a receiver
 

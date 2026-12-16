@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   charactersByRealm,
+  charactersOn,
   loadAccount,
   saveAccount,
   sharedAuctionHouses,
+  summarizeCharacters,
 } from "./account-file.ts";
 import { useTempDir } from "./temp-dir.fixture.ts";
 
@@ -52,6 +54,31 @@ describe("charactersByRealm", () => {
         ["ravencrest", 1],
       ]),
     );
+  });
+});
+
+describe("charactersOn and summarizeCharacters", () => {
+  const CHARACTERS = [
+    character("Ahbustersong", "shadowsong", 10),
+    character("Banimage", "twisting-nether"),
+    character("Shadowalt", "shadowsong", 30),
+    character("Aszalt", "aszune", 20),
+  ];
+
+  it("finds the characters on any realm of a connected realm, highest first", () => {
+    expect(charactersOn(["aszune", "shadowsong"], CHARACTERS).map(({ name }) => name)).toEqual([
+      "Shadowalt",
+      "Aszalt",
+      "Ahbustersong",
+    ]);
+  });
+
+  it("tells the highest and how many more, or nothing without any", () => {
+    expect(summarizeCharacters(charactersOn(["aszune", "shadowsong"], CHARACTERS))).toBe(
+      "Shadowalt 30 +2",
+    );
+    expect(summarizeCharacters(charactersOn(["twisting-nether"], CHARACTERS))).toBe("Banimage 90");
+    expect(summarizeCharacters([])).toBe("");
   });
 });
 

@@ -3,6 +3,7 @@ import type { Report } from "./notify/types.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CONNECTED_REALMS } from "../src/constants/servers.ts";
+import { accountPathOf, loadAccount } from "./account-file.ts";
 import { fetchRealms } from "./blizzard/realms.ts";
 import { createClientFromEnv } from "./blizzard/setup.ts";
 import { loadEnv } from "./env-file.ts";
@@ -36,7 +37,9 @@ const realms = await fetchRealms(client).catch((error: unknown) => {
   console.error("⚠️ Could not fetch the realm names:", error);
   return new Map();
 });
-const reporter = createReporter({ items: itemNames, realms });
+// Read once, so characters from a later pnpm wow-login show after a restart.
+const { characters } = await loadAccount(accountPathOf(env));
+const reporter = createReporter({ items: itemNames, realms }, characters);
 const history = await loadPriceHistory(env.PRICE_LOG ?? "lowest-prices.csv");
 const logSnapshot = createSnapshotLog(env.SNAPSHOT_LOG ?? "snapshots.csv");
 const lastSweepPath = env.LAST_SWEEP ?? "last-sweep.json";

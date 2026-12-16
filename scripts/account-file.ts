@@ -26,6 +26,15 @@ export const charactersByRealm = (characters: readonly AccountCharacter[]) =>
 
 export const highestFirst = (a: AccountCharacter, b: AccountCharacter) =>
   b.level - a.level || a.name.localeCompare(b.name);
+
+/** The player's characters on any of `realms`, such as a connected realm's, highest first. */
+export const charactersOn = (realms: readonly string[], characters: readonly AccountCharacter[]) =>
+  characters.filter(({ realm }) => realms.includes(realm)).toSorted(highestFirst);
+
+/** The highest of them, and how many more: "Banidruid 90 +12". */
+export const summarizeCharacters = ([highest, ...others]: readonly AccountCharacter[]) =>
+  highest ? `${highest.name} ${highest.level}${others.length ? ` +${others.length}` : ""}` : "";
+
 /** Low enough that deleting one costs next to nothing. */
 const SPARE_LEVEL = 10;
 
