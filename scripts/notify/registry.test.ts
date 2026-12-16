@@ -96,6 +96,28 @@ describe("createConsoleNotifier", () => {
     );
   });
 
+  it("lines up a table's columns, a cell over several lines on rows of its own", async () => {
+    const log = vi.fn<(message: string) => void>();
+
+    await createConsoleNotifier("normal", log).send({
+      title: "Title",
+      sections: [
+        {
+          lines: [],
+          table: {
+            columns: ["ID", "Realms"],
+            rows: [
+              ["1", "A - B\nC"],
+              ["22", "D"],
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(log).toHaveBeenCalledWith("Title\nID  Realms\n--  ------\n1   A - B\n    C\n22  D");
+  });
+
   it("prints the mark, and bold text without its asterisks", async () => {
     const log = vi.fn<(message: string) => void>();
 

@@ -13,7 +13,10 @@ export type LinkedLine = {
 
 export type Line = string | LinkedLine;
 
-export type Section = { heading?: string; lines: Line[] };
+/** Cells lined up under their column names; a cell may span lines, such as a wrapped list. */
+export type Table = { columns: string[]; rows: string[][] };
+
+export type Section = { heading?: string; lines: Line[]; table?: Table };
 
 export type Alert = {
   title: string;

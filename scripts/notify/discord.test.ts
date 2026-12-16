@@ -59,6 +59,31 @@ describe("createDiscordNotifier", () => {
     );
   });
 
+  it("sends a table as plain messages, which get the chat's full width, its header over each part", async () => {
+    const { notifier, fetch } = setup();
+    const rows = Array.from({ length: 300 }, (_, index) => [`realm ${index}`, "x".repeat(20)]);
+
+    await notifier.send({
+      title: "Realms",
+      sections: [{ heading: "Table", lines: [], table: { columns: ["Name", "Note"], rows } }],
+      footer: "Footer",
+      time: new Date("2026-11-15T19:22:12Z"),
+    });
+
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string));
+    const contents = bodies.map(({ content }) => content as string);
+    expect(bodies.every((body) => !("embeds" in body) && body.username === "AH Watch")).toBe(true);
+    expect(contents.length).toBeGreaterThan(1);
+    expect(contents[0]).toMatch(
+      /^\*\*Realms\*\*\n\n\*\*Table\*\*\n\n```\nName       Note\n---------  -+\nrealm 0    x{20}\n/,
+    );
+    for (const content of contents) expect(content.length).toBeLessThanOrEqual(2000);
+    for (const content of contents.filter((content) => content.includes("```"))) {
+      expect(content).toMatch(/```\nName {7}Note\n[\s\S]*\n```/);
+    }
+    expect(contents.at(-1)).toMatch(/-# Footer · <t:1794770532:f>$/);
+  });
+
   it("leaves the footer out when there is none", async () => {
     const { notifier, sentBody } = setup();
 
