@@ -42,7 +42,8 @@
     "ah-watch": "pnpm nodeTS scripts/ah-watch.ts",
     "ah-where": "pnpm nodeTS scripts/ah-where.ts",
     "wow-recipes": "pnpm nodeTS scripts/wow-recipes.ts",
-    "wow-login": "pnpm nodeTS scripts/wow-login.ts"
+    "wow-login": "pnpm nodeTS scripts/wow-login.ts",
+    "wow-realms": "pnpm nodeTS scripts/wow-realms.ts"
   },
   "devDependencies": {
     "@clack/prompts": "^1.9.0",
