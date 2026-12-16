@@ -19,8 +19,15 @@ type WatcherOptions = {
   history: Pick<PriceHistory, "recordedLowsOf" | "record">;
   /** Called with each new snapshot's Last-Modified time, before the sweep. */
   onSnapshot?: (lastModified: string | undefined) => Promise<void>;
-  /** Called with every listing of the watched items once a snapshot is swept. */
-  onSweep?: (listings: readonly Listing[], lastModified: string | undefined) => Promise<void>;
+  /**
+   * Called with every listing of the watched items once a snapshot is swept, and how many
+   * auctions each connected realm's house had.
+   */
+  onSweep?: (
+    listings: readonly Listing[],
+    lastModified: string | undefined,
+    auctionCounts: ReadonlyMap<number, number>,
+  ) => Promise<void>;
   log?: (message: string) => void;
 };
 
@@ -64,24 +71,30 @@ export const createAuctionWatcher = ({
   const fetchAuctions = (source: Source, ifModifiedSince?: string) =>
     client.get<{ auctions?: Auction[] }>(source.path, { namespace: "dynamic", ifModifiedSince });
 
-  const listingsIn = (source: Source, auctions: Auction[] = []) =>
-    findListings(auctions, source.itemIds, source);
+  type Swept = { listings: Listing[]; count?: [connectedRealmId: number, auctions: number] };
 
-  const sweepOthers = async (): Promise<Listing[]> => {
-    const results = await Promise.all(
+  // Reduced to its listings and count straight away, so a whole region's auctions never sit in memory.
+  const sweptFrom = (source: Source, auctions: Auction[] = []): Swept => ({
+    listings: findListings(auctions, source.itemIds, source),
+    ...(source.connectedRealmId !== undefined && {
+      count: [source.connectedRealmId, auctions.length],
+    }),
+  });
+
+  const sweepOthers = (): Promise<Swept[]> =>
+    Promise.all(
       others.map(async (source) => {
         try {
           const response = await fetchAuctions(source);
-          return response.status === 200 ? listingsIn(source, response.data.auctions) : [];
+          return response.status === 200
+            ? sweptFrom(source, response.data.auctions)
+            : { listings: [] };
         } catch (error) {
           log(`⚠️ Skipped ${source.path}: ${String(error)}`);
-          return [];
+          return { listings: [] };
         }
       }),
     );
-
-    return results.flat();
-  };
 
   return {
     /** Returns whether a new snapshot was found and swept. */
@@ -95,7 +108,9 @@ export const createAuctionWatcher = ({
       lastSnapshot = response.lastModified;
       await onSnapshot?.(lastSnapshot);
 
-      const listings = [...listingsIn(sentinel, response.data.auctions), ...(await sweepOthers())];
+      const swept = [sweptFrom(sentinel, response.data.auctions), ...(await sweepOthers())];
+      const listings = swept.flatMap(({ listings }) => listings);
+      const auctionCounts = new Map(swept.flatMap(({ count }) => (count ? [count] : [])));
       // Judged by the lows recorded before this snapshot, so a new low can't soften its own verdict.
       const markets = summarizeMarkets(watchlist, listings, history.recordedLowsOf);
       const deals = findReportable(markets);
@@ -103,7 +118,7 @@ export const createAuctionWatcher = ({
       await history
         .record(markets)
         .catch((error: unknown) => log(`⚠️ Could not record the lowest prices: ${String(error)}`));
-      await onSweep?.(listings, lastSnapshot).catch((error: unknown) =>
+      await onSweep?.(listings, lastSnapshot, auctionCounts).catch((error: unknown) =>
         log(`⚠️ Could not save the sweep: ${String(error)}`),
       );
 

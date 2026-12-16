@@ -17,6 +17,7 @@ import { fetchAccounts } from "./blizzard/account.ts";
 import { exchangeCode, listenForCode, loginUrl } from "./blizzard/login.ts";
 import { loadEnv, requireEnv } from "./env-file.ts";
 import { fuzzyMatches } from "./fuzzy.ts";
+import { plural } from "./notify/wording.ts";
 import { answered } from "./prompts.ts";
 import { formatCharacter, parseCharacters } from "./recipes/characters.ts";
 import { savedCharacters, syncRecipes, watchlistPathOf } from "./recipes/run.ts";
@@ -28,8 +29,6 @@ const credentials = {
 };
 // Must be listed among the API client's redirect URLs on develop.battle.net.
 const redirectUri = env.LOGIN_REDIRECT_URI ?? "http://localhost:3000/callback";
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const openInBrowser = (url: string) => {
   // rundll32 takes the URL as it is, where cmd's start would cut it at the first &.

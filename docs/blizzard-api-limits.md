@@ -53,6 +53,7 @@ Nothing in the terms links API use to a game account. The risk of overuse is los
 | Full download of every connected realm per snapshot        | ~92               |
 | Commodities download per snapshot (when watched)           | 1                 |
 | Token renewal                                              | < 1               |
+| `pnpm wow-realms`: Mythic+ leaderboards, once a week       | ~840 a week (< 6) |
 | **Total**                                                  | **~155 (≈0.4%)**  |
 
 The client never sends more than 5 requests per second or keeps more than 4 in flight. After a `429` it pauses for the time Blizzard asks for (or 60 seconds) and halves its rate.

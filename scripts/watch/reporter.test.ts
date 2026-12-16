@@ -1,3 +1,4 @@
+import type { AccountCharacter } from "../blizzard/account.ts";
 import type { Detail, LinkedLine } from "../notify/types.ts";
 import type { Listing, ItemMarket } from "./deals.ts";
 import type { Names } from "./reporter.ts";
@@ -11,6 +12,20 @@ import { MIN_RECORDED_LOWS } from "./prices.ts";
 import { createReporter } from "./reporter.ts";
 
 const CREDIT = "Data from Blizzard Entertainment";
+
+const characterOn = (realm: string, name: string, level: number): AccountCharacter => ({
+  name,
+  realm,
+  realmName: realm,
+  level,
+  className: "Mage",
+});
+// Two on different realms of one connected realm, the highest on the realm the listing isn't named after.
+const CHARACTERS = [
+  characterOn("tarren-mill", "Alt", 20),
+  characterOn("dentarg", "Main", 60),
+  characterOn("ravencrest", "Elsewhere", 90),
+];
 const UNKNOWN_ITEM = 3;
 
 const marketOf = (item: WatchedItem, usual: number, lowestRecorded?: number): ItemMarket => ({
@@ -63,6 +78,45 @@ const MIXED_DEALS = [
 ];
 
 describe("createReporter().prices", () => {
+  it("names the player's highest character who can buy there, after its realm", () => {
+    const report = createReporter(NAMES, CHARACTERS).prices(
+      [buildListing({ ...PLACES.dentargTarrenMill, price: 3000 })],
+      MARKETS,
+      [],
+    )?.("thin");
+
+    expect(report?.sections[0]?.lines).toEqual([
+      expect.objectContaining({ suffix: " · Dentarg 🏠 Main 60 +1 · **3,000g −50%**" }),
+    ]);
+  });
+
+  it("picks, at one price, the auction house where a character of the player's can buy", () => {
+    const report = createReporter(NAMES, CHARACTERS).prices(
+      [
+        buildListing({ auctionId: 1, price: 3000 }),
+        buildListing({ ...PLACES.dentargTarrenMill, auctionId: 2, price: 3000 }),
+      ],
+      MARKETS,
+      [],
+    )?.("thin");
+
+    expect(report?.sections[0]?.lines).toEqual([
+      expect.objectContaining({ suffix: " · Dentarg 🏠 Main 60 +1 · **3,000g −50%**" }),
+    ]);
+  });
+
+  it("names no one on the commodity market, which sells to every realm", () => {
+    const report = createReporter(NAMES, [characterOn("blackrock", "Anyone", 90)]).prices(
+      [buildListing({ ...PLACES.commodityMarket, itemId: ITEMS.mycobloom, price: 12 })],
+      MARKETS,
+      [],
+    )?.("thin");
+
+    expect(report?.sections[0]?.lines).toEqual([
+      expect.objectContaining({ suffix: " · the commodity market · **12g −40%**" }),
+    ]);
+  });
+
   it("lists every item's cheapest price, not only the new ones, and marks the new", () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "thin", fresh: MIXED_DEALS.slice(0, 1) });
 
@@ -333,21 +387,17 @@ describe("createReporter().whereToBuy", () => {
     ]);
   });
 
-  it("names a connected realm group after the realm holding the player's characters", () => {
-    const sections = createReporter(NAMES).whereToBuy(
+  it("names a connected realm group after the realm of the player's highest character there, and that character", () => {
+    const sections = createReporter(NAMES, CHARACTERS).whereToBuy(
       summarizeMarkets(
         [WATCHED.spellthread],
         [buildListing({ ...PLACES.dentargTarrenMill, price: 3000 })],
         () => Array(MIN_RECORDED_LOWS).fill(6000),
       ),
-      new Map([
-        ["tarren-mill", 2],
-        ["ravencrest", 1],
-      ]),
     )("normal").sections;
 
     expect(sections.map(({ heading }) => heading)).toEqual([
-      "🏠 Tarren Mill (2 characters) · 1 recipe · 3,000g · saves 3,000g",
+      "🏠 Dentarg · Main 60 +1 · 1 recipe · 3,000g · saves 3,000g",
     ]);
   });
 

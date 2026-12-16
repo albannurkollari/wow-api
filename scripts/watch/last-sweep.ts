@@ -10,6 +10,8 @@ export type LastSweep = {
   lastModified?: string | undefined;
   listings: Listing[];
   names: { items: [number, ItemName][]; realms: [string, Realm][] };
+  /** How many auctions each connected realm's house had, by its ID; missing from older sweeps. */
+  auctionCounts?: [number, number][];
 };
 
 export const saveLastSweep = (filePath: string, sweep: LastSweep) => writeJson(filePath, sweep);

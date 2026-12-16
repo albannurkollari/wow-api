@@ -3,10 +3,11 @@ import type { Report } from "./notify/types.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CONNECTED_REALMS } from "../src/constants/servers.ts";
+import { accountPathOf, loadAccount } from "./account-file.ts";
 import { fetchRealms } from "./blizzard/realms.ts";
 import { createClientFromEnv } from "./blizzard/setup.ts";
 import { loadEnv } from "./env-file.ts";
-import { createNotifiers, notifyAll } from "./notify/registry.ts";
+import { createNotifiers, notifyOrWarn } from "./notify/registry.ts";
 import { loadItemNames } from "./watch/item-names.ts";
 import { saveLastSweep } from "./watch/last-sweep.ts";
 import { loadPriceHistory } from "./watch/price-history.ts";
@@ -28,11 +29,7 @@ const client = createClientFromEnv(env, log);
 const notifiers = createNotifiers(env.NOTIFIERS ?? "console", env);
 const watchlist = await loadWatchlist(env.WATCHLIST ?? "watchlist.json");
 
-const notify = async (report: Report) => {
-  for (const { notifier, error } of await notifyAll(notifiers, report)) {
-    console.error(`⚠️ ${notifier} could not deliver the alert:`, error);
-  }
-};
+const notify = (report: Report) => notifyOrWarn(notifiers, report);
 
 const itemNames = await loadItemNames(client, watchlist, env.ITEM_NAMES ?? "item-names.json", log);
 // Without them, alerts fall back to each realm's slug.
@@ -40,7 +37,9 @@ const realms = await fetchRealms(client).catch((error: unknown) => {
   console.error("⚠️ Could not fetch the realm names:", error);
   return new Map();
 });
-const reporter = createReporter({ items: itemNames, realms });
+// Read once, so characters from a later pnpm wow-login show after a restart.
+const { characters } = await loadAccount(accountPathOf(env));
+const reporter = createReporter({ items: itemNames, realms }, characters);
 const history = await loadPriceHistory(env.PRICE_LOG ?? "lowest-prices.csv");
 const logSnapshot = createSnapshotLog(env.SNAPSHOT_LOG ?? "snapshots.csv");
 const lastSweepPath = env.LAST_SWEEP ?? "last-sweep.json";
@@ -57,7 +56,7 @@ const watcher = createAuctionWatcher({
       console.error("⚠️ Could not log the snapshot:", error),
     ),
   // pnpm ah-where reads it back, with the names, so it needs no API calls.
-  onSweep: (listings, lastModified) => {
+  onSweep: (listings, lastModified, auctionCounts) => {
     const slugs = new Set(listings.flatMap(({ realms: slugs }) => slugs));
     return saveLastSweep(lastSweepPath, {
       sweptAt: new Date().toISOString(),
@@ -67,6 +66,8 @@ const watcher = createAuctionWatcher({
         items: [...itemNames],
         realms: [...realms].filter(([slug]) => slugs.has(slug)),
       },
+      // pnpm wow-realms tells how busy each connected realm is by it.
+      auctionCounts: [...auctionCounts],
     });
   },
 });

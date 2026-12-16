@@ -41,7 +41,8 @@ const pricePerItem = ({ buyout, unit_price, quantity }: Auction) => {
 export const findListings = (
   auctions: readonly Auction[],
   itemIds: ReadonlySet<number>,
-  source: AuctionSource,
+  // Only where it was listed: a fuller source, such as the watcher's with its path, would be saved with every listing.
+  { connectedRealmId, realms }: AuctionSource,
 ): Listing[] =>
   auctions.flatMap((auction) => {
     const copper = pricePerItem(auction);
@@ -49,7 +50,8 @@ export const findListings = (
 
     return [
       {
-        ...source,
+        connectedRealmId,
+        realms,
         auctionId: auction.id,
         itemId: auction.item.id,
         price: copper / COPPER_PER_GOLD,

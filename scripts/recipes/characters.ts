@@ -1,4 +1,5 @@
 import { CONNECTED_REALMS } from "../../src/constants/servers.ts";
+import { lettersOf } from "../fuzzy.ts";
 
 export type Character = { name: string; realm: string };
 
@@ -35,13 +36,6 @@ export const mergeCharacters = (
       all.findIndex((other) => sameCharacter(character, other)) === index &&
       !removed.some((other) => sameCharacter(character, other)),
   );
-
-/** Letters and digits only, without accents: how a realm reads however it's written. */
-const lettersOf = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/[^\p{L}\p{N}]/gu, "")
-    .toLowerCase();
 
 const SLUGS = new Map(
   CONNECTED_REALMS.flatMap(({ realms }) => realms).map((slug) => [lettersOf(slug), slug]),

@@ -24,6 +24,7 @@ and linted on commit, and the typecheck and tests run on push.
 | `pnpm wow-login`           | Log in to Battle.net, save your characters, pick whose recipes to track |
 | `pnpm wow-recipes [Name-Realm,…]` | Add your characters' unlearnt Midnight recipes to the watchlist (`--archive` to drop some) |
 | `pnpm ah-where`            | Rank the realms to buy the watched recipes on, from the last sweep |
+| `pnpm wow-realms [realm…] [--mine]` | List the EU connected realms, how full each is, and your characters on them |
 
 ## Auction house watcher
 
@@ -56,6 +57,8 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
    | `CLIENT_SECRET`         |                  | Battle.net API client secret                |
    | `NOTIFIERS`             | `console`        | Comma-separated receivers: `console`, `discord` |
    | `DISCORD_WEBHOOK_URL`   |                  | Webhook for the `discord` receiver          |
+   | `DISCORD_REALMS_WEBHOOK_URL` |             | Webhook of the channel `pnpm wow-realms` posts to |
+   | `MYTHIC_PLUS_PLAYERS`   | `mythic-plus-players.json` | Each connected realm's Mythic+ players last week, for `pnpm wow-realms` |
    | `REPORT_DETAIL`         | `normal`         | Console detail: `thin`, `normal`, `verbose` |
    | `WATCHLIST`             | `watchlist.json` | Path to the watchlist                       |
    | `POLL_INTERVAL_SECONDS` | `60`             | Seconds between checks (at least 30)        |
@@ -126,6 +129,11 @@ In your server, open the channel's settings → Integrations → Webhooks → Ne
 into `DISCORD_WEBHOOK_URL`, and set `NOTIFIERS=console,discord`. For phone push notifications, set
 that channel's notifications to "All Messages" in the Discord app.
 
+Each listing on an auction house where one of your characters from `pnpm wow-login` can buy
+names your highest one there after the realm, such as `Shadowsong 🏠 Ahbustersong 10`, whichever
+realm of the connected realm listed it. At one price, such a realm wins over one where you'd need a
+new character. The watcher reads `account.json` when it starts, so restart it after a new login.
+
 Each snapshot's new listings arrive as one message, a section per profession, at thin detail: item,
 realm and price. A second message follows only when Discord's length limit is reached. The
 console tells the same report at `REPORT_DETAIL`: `normal` adds the 🔥 marks and the usual
@@ -140,9 +148,52 @@ recipe outranks 97% off an 8g one. A recipe still over its usual price everywher
 is left out and only counted. It reads the latest sweep the watcher saved to `last-sweep.json` and
 the usual prices from `lowest-prices.csv`, so it makes no API calls, and says how old that sweep
 is. On a Russian realm, the realm and its recipes read in Cyrillic first, as its auction house
-knows them, with the English name after. 🏠 marks a realm where your characters from `pnpm wow-login` can buy
-straight away, counting those on any realm connected to it, and names it after the connected realm
-holding the most of them.
+knows them, with the English name after. 🏠 marks a realm where a character of yours from `pnpm wow-login` can buy
+straight away, on any realm connected to it, and names your highest one there and how many more
+you have, such as `🏠 Shadowsong · Ahbustersong 10` for a listing on Aszune. The realm is named
+after that character's.
+
+### Connected realms
+
+`pnpm wow-realms` reads every EU connected realm from the API and sends the list to your
+`NOTIFIERS`, as `pnpm ah-watch` does, with Blizzard's population label for each: 🟢 Low,
+🟡 Medium, 🔵 New players, 🟠 High, 🔴 Full. That label is for the whole connected realm, with no
+head count, and "New players" hides it: Doomhammer and Turalyon showed it with as many Mythic+
+players as High ones. So two numbers from the API rank them instead, fewest first, the label only
+breaking ties:
+
+- **M+**: how many of the connected realm's own characters are on its Mythic+ leaderboards of the
+  last full week, guests from other realms aside. Each dungeon's leaderboard keeps 500 runs, so a
+  busy connected realm fills it and shows a `+`: it had more. Counting reads every leaderboard,
+  hundreds of megabytes over a few minutes, so it runs once a week and is saved to
+  `mythic-plus-players.json`.
+- **AH**: how many auctions its house had in the latest snapshot `pnpm ah-watch` swept, saved to
+  `last-sweep.json`. Without a sweep, the column is left out.
+
+Each one shows its language, RP when it is a role-playing realm, and 🏠 your characters from
+`pnpm wow-login` on any of its realms. 🎩 marks the ones where a character at level 90 can
+already bid at the Black Market Auction House.
+
+On Discord, which gets the report at thin detail, the connected realms come as a table in a
+code block, sent as plain messages rather than embeds, since an embed is too narrow for its rows
+and wraps them, grouped by language: language, connected realm ID, population, its realms, and your
+highest character there with how many more you have (`Banidruid 90 +12`). It posts to its own
+channel, the webhook in `DISCORD_REALMS_WEBHOOK_URL`, not to the auction alerts' one. Set
+`REPORT_DETAIL=thin` to see the same table in the console.
+
+The report opens with the five quietest connected realms where you have no level 90 character
+yet. Fewer players there means fewer rival bidders. Russian ones are never suggested, since
+playing there needs the game's Russian client. Between equally quiet ones, a character of yours
+there gives a head start.
+
+`pnpm wow-realms kazzak tarren` shows only the connected realms holding a realm named like those,
+such as the one an auction report named, so you can see whether a character of yours already
+shops there. `--mine` keeps only the connected realms with your characters.
+
+The footer warns when the API lists a connected realm that `src/constants/servers.ts` lacks,
+or one whose realms changed. Realms of separate game modes, such as Talebound, are listed apart in
+that file as `GAME_MODE_REALMS` and left out everywhere: your characters elsewhere can't use their
+auction house or Black Market. `pnpm ah-watch` reads only the realms listed in that file.
 
 ### Adding a receiver
 

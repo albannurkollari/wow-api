@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LINKED_ALERT, MARKED_ALERT, SAMPLE_ALERT, SECTIONED_ALERT } from "./alert.fixture.ts";
 import { createConsoleNotifier } from "./console.ts";
-import { createNotifiers, notifyAll, parseDetail } from "./registry.ts";
+import { createNotifiers, notifyAll, notifyOrWarn, parseDetail } from "./registry.ts";
 
 const createFakeNotifier = (
   name: string,
@@ -19,13 +19,13 @@ describe("createNotifiers", () => {
   };
 
   it("builds every listed notifier, ignoring spaces and empty entries", () => {
-    const notifiers = createNotifiers(" first, ,second ", {}, factories);
+    const notifiers = createNotifiers(" first, ,second ", {}, { factories });
 
     expect(notifiers.map(({ name }) => name)).toEqual(["first", "second"]);
   });
 
   it("names the available notifiers when one is unknown", () => {
-    expect(() => createNotifiers("first,sms", {}, factories)).toThrow(
+    expect(() => createNotifiers("first,sms", {}, { factories })).toThrow(
       'Unknown notifier "sms". Available: first, second',
     );
   });
@@ -96,11 +96,53 @@ describe("createConsoleNotifier", () => {
     );
   });
 
+  it("lines up a table's columns, a cell over several lines on rows of its own", async () => {
+    const log = vi.fn<(message: string) => void>();
+
+    await createConsoleNotifier("normal", log).send({
+      title: "Title",
+      sections: [
+        {
+          lines: [],
+          table: {
+            columns: ["ID", "Realms"],
+            rows: [
+              ["1", "A - B\nC"],
+              ["22", "D"],
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(log).toHaveBeenCalledWith("Title\nID  Realms\n--  ------\n1   A - B\n    C\n22  D");
+  });
+
   it("prints the mark, and bold text without its asterisks", async () => {
     const log = vi.fn<(message: string) => void>();
 
     await createConsoleNotifier("normal", log).send(MARKED_ALERT);
 
     expect(log).toHaveBeenCalledWith("Title\n⭐ 🔥 Item at 5g\n• plain");
+  });
+});
+
+describe("notifyOrWarn", () => {
+  it("delivers to the rest and tells each failure on stderr", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const offline = new Error("offline");
+    const failing = createFakeNotifier(
+      "failing",
+      vi.fn<Notifier["send"]>(async () => {
+        throw offline;
+      }),
+    );
+    const working = createFakeNotifier("working");
+
+    await notifyOrWarn([failing, working], () => SAMPLE_ALERT);
+
+    expect(working.send).toHaveBeenCalledWith(SAMPLE_ALERT);
+    expect(error).toHaveBeenCalledWith("⚠️ failing could not deliver the alert:", offline);
+    error.mockRestore();
   });
 });
