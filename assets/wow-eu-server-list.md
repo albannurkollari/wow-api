@@ -224,6 +224,7 @@
 - Suramar | suramar
 - Sylvanas | sylvanas
 - Taerar | taerar
+- Talebound (game mode) | talebound
 - Talnivarr | talnivarr
 - Tarren Mill | tarren-mill
 - Teldrassil | teldrassil

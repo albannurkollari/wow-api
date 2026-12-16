@@ -433,3 +433,10 @@ export const CONNECTED_REALMS = [
     realms: ["nethersturm", "alexstrasza", "madmortem", "proudmoore"],
   },
 ];
+
+/**
+ * Realms of separate game modes, such as Talebound: the same client, other rules, so characters
+ * elsewhere can neither buy on their auction house nor bid on their Black Market. The API lists
+ * them as ordinary connected realms.
+ */
+export const GAME_MODE_REALMS = [{ id: 7128, realms: ["talebound"] }];
