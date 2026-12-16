@@ -6,6 +6,7 @@ import type { Importance } from "./watchlist.ts";
 
 import { capitalCase } from "change-case";
 
+import { CREDIT, formatThousands, plural } from "../notify/wording.ts";
 import { taughtRecipe } from "../recipes/recipe-book.ts";
 import { DEFAULT_IMPORTANCE } from "./watchlist.ts";
 
@@ -15,8 +16,6 @@ export type Names = {
   realms: ReadonlyMap<string, Realm>;
 };
 
-// The Developer API Terms (2.13) require crediting Blizzard as the data source.
-const CREDIT = "Data from Blizzard Entertainment";
 const COMMODITY_MARKET: Realm = { name: "the commodity market", russian: false };
 const NO_GROUP = "Other";
 
@@ -96,9 +95,7 @@ const moreImportantFirst = (a: Offer, b: Offer) =>
 // Copper and silver are noise at these prices, and thousands read faster as "42k".
 const formatPrice = (gold: number) => {
   const whole = Math.round(gold);
-  return whole >= 10_000
-    ? `${(whole / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 })}k`
-    : `${whole.toLocaleString("en-GB")}g`;
+  return whole >= 10_000 ? formatThousands(whole) : `${whole.toLocaleString("en-GB")}g`;
 };
 
 // In whole percent under the usual price; the nudge keeps 70% from landing on 69.99…%.
@@ -174,8 +171,6 @@ const describeOfferThere = (offer: Offer, itemNames: Names["items"]): LinkedLine
     suffix: ` · **${formatPrice(offer.deal.price)}${discount === undefined ? "" : describeChange(discount)}**${saving && ` (${saving})`}`,
   };
 };
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /** Builds reports that any receiver can tell at its own detail. */
 export const createReporter = (names: Names) => ({
