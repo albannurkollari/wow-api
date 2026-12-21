@@ -9,6 +9,8 @@ export type LinkedLine = {
   text: string;
   url: string;
   suffix?: string;
+  /** Rows under the line, indented, such as an item's facts one by one. */
+  details?: string[];
 };
 
 export type Line = string | LinkedLine;

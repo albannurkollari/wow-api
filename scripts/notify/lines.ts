@@ -6,6 +6,8 @@ const ROW_SEPARATOR = "\n";
 // A blank line between sections keeps professions apart on a phone.
 const SECTION_SEPARATOR = "\n\n";
 const BULLET = "•";
+// Lines a detail up under the text after the bullet.
+const DETAIL_INDENT = "   ";
 const COLUMN_GAP = "  ";
 
 export const toPlainText = (line: Line) =>
@@ -14,8 +16,11 @@ export const toPlainText = (line: Line) =>
 const toRow = (line: Line, renderLink: RenderLink) => {
   if (typeof line === "string") return `${BULLET} ${line}`;
 
-  const { bullet = BULLET, prefix } = line;
-  return `${bullet} ${prefix ? `${prefix} ` : ""}${renderLink(line)}`;
+  const { bullet = BULLET, prefix, details = [] } = line;
+  return [
+    `${bullet} ${prefix ? `${prefix} ` : ""}${renderLink(line)}`,
+    ...details.map((detail) => `${DETAIL_INDENT}${detail}`),
+  ].join(ROW_SEPARATOR);
 };
 
 const toRows = ({ heading, lines }: Section, renderLink: RenderLink) => [
