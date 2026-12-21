@@ -26,9 +26,9 @@ const nameOf = (itemId: number, itemNames: Names["items"]) =>
 
 // The heading names the profession, so "Pattern:" and the like only take up room.
 // A Russian realm's auction house only finds the Russian name, so it leads there, as the realm's does.
-const recipeNameOf = (itemId: number, itemNames: Names["items"], place: Realm) => {
+const recipeNameOf = (itemId: number, itemNames: Names["items"], russian: boolean) => {
   const en = taughtRecipe(nameOf(itemId, itemNames));
-  const ru = place.russian ? itemNames.get(itemId)?.ru : undefined;
+  const ru = russian ? itemNames.get(itemId)?.ru : undefined;
 
   return ru ? `${taughtRecipe(ru)} (${en})` : en;
 };
@@ -74,6 +74,8 @@ type Offer = {
   isNew?: boolean;
 };
 
+type Offers = [Offer, ...Offer[]];
+
 /** Map.groupBy never makes an empty group, so each has a first item. */
 const groupsOf = <T, K>(items: readonly T[], keyOf: (item: T) => K) =>
   [...Map.groupBy(items, keyOf).values()] as [T, ...T[]][];
@@ -84,9 +86,19 @@ const cheaperFirst = (a: Offer, b: Offer) =>
   Number(!a.buyers.length) - Number(!b.buyers.length) ||
   Number(a.place.russian) - Number(b.place.russian);
 
-/** The place, and the player's highest character who can buy there. */
-const describePlace = ({ place, buyers }: Offer) =>
-  buyers.length ? `${place.name} 🏠 ${summarizeCharacters(buyers)}` : place.name;
+const cheapestOf = (offers: Offers) =>
+  offers.reduce((best, offer) => (cheaperFirst(offer, best) < 0 ? offer : best));
+
+// A listing can sell or be pulled before the next snapshot, so the next places are the way out.
+const OFFERS_PER_ITEM = 3;
+
+/** An item's cheapest listing in each auction house, the cheapest houses first. */
+const bestOffersOf = (offers: Offers) =>
+  // Slicing a non-empty list from its start leaves it non-empty.
+  groupsOf(offers, ({ deal }) => deal.connectedRealmId)
+    .map(cheapestOf)
+    .toSorted(cheaperFirst)
+    .slice(0, OFFERS_PER_ITEM) as Offers;
 
 const importanceOf = ({ market }: Offer) => market?.item.importance ?? DEFAULT_IMPORTANCE;
 
@@ -115,7 +127,7 @@ const formatPrice = (gold: number) => {
 const discountOf = (price: number, market: ItemMarket | undefined) =>
   market?.usual && Math.floor(((market.usual.price - price) / market.usual.price) * 100 + 1e-9);
 
-// Next to the price: the usual price, then, in full detail, the lowest we've recorded.
+// Next to the recipe: the usual price, then, in full detail, the lowest we've recorded.
 const describeHistory = (market: ItemMarket | undefined, detail: Detail) => {
   const prices = [
     market?.usual && `M: ${formatPrice(market.usual.price)}`,
@@ -134,37 +146,70 @@ const NEW_MARK = "🆕";
 const describeChange = (discount: number) =>
   discount > 0 ? ` −${discount}%` : discount < 0 ? ` +${-discount}%` : " ±0%";
 
-// The bullet, the recipe and its link, the same in every report.
-const recipeOf = (offer: Offer, itemNames: Names["items"]) => {
+// The bullet, the recipe and its link, the same in every report. Russian leads if any of the
+// places is Russian, where only that name finds it.
+const recipeOf = (offers: Offers, itemNames: Names["items"]) => {
+  const [offer] = offers;
   const bullet = BULLETS[importanceOf(offer)];
   const { itemId } = offer.deal;
+  const russian = offers.some(({ place }) => place.russian);
 
   return {
     ...(bullet && { bullet }),
-    text: recipeNameOf(itemId, itemNames, offer.place),
+    text: recipeNameOf(itemId, itemNames, russian),
     url: wowheadItemUrl(itemId),
   };
 };
 
-const describeOffer = (offer: Offer, itemNames: Names["items"], detail: Detail): LinkedLine => {
-  const {
-    deal: { price },
-    market,
-  } = offer;
-  const discount = discountOf(price, market);
+const ARROW = " → ";
+const NOBODY = "—";
+
+// Each fact a row of its own, the places in the same order on each, so a phone can read it.
+const labelled = (label: string, values: readonly string[]) =>
+  `**${label}:** ${values.join(ARROW)}`;
+
+// Hunted recipes are reported at any price, so a place may be over the usual price: a negative cut.
+const describeCut = (discount: number) => `${discount < 0 ? "−" : ""}${Math.abs(discount)}%`;
+
+const describeItem = (offers: Offers, itemNames: Names["items"], detail: Detail): LinkedLine => {
+  const [best] = offers;
+  const { market } = best;
+  const discounts = offers.flatMap(({ deal }) => discountOf(deal.price, market) ?? []);
+  const [discount] = discounts;
   const mark =
     detail === "thin" || discount === undefined
       ? undefined
       : MARKS.find((mark) => discount >= mark.discount)?.mark;
-  const prefix = [offer.isNew && NEW_MARK, mark].filter(Boolean).join(" ");
-
-  const { bullet, ...recipe } = recipeOf(offer, itemNames);
+  const prefix = [best.isNew && NEW_MARK, mark].filter(Boolean).join(" ");
+  const history = describeHistory(market, detail);
+  const { bullet, ...recipe } = recipeOf(offers, itemNames);
+  const details = [
+    labelled(
+      "where",
+      offers.map(({ place }) => place.name),
+    ),
+    labelled(
+      "price",
+      offers.map(({ deal }) => formatPrice(deal.price)),
+    ),
+    ...(discounts.length ? [labelled("cheaper by", discounts.map(describeCut))] : []),
+    // Only where someone of the player's can buy; the commodity market needs no one.
+    ...(offers.some(({ buyers }) => buyers.length)
+      ? [
+          labelled(
+            "chars",
+            offers.map(({ buyers }) => (buyers.length ? summarizeCharacters(buyers) : NOBODY)),
+          ),
+        ]
+      : []),
+  ];
 
   return {
     ...(bullet && { bullet }),
     ...(prefix && { prefix }),
     ...recipe,
-    suffix: ` · ${describePlace(offer)} · **${formatPrice(price)}${discount === undefined ? "" : describeChange(discount)}**${detail === "thin" ? "" : describeHistory(market, detail)}`,
+    ...(history && { suffix: history }),
+    details,
   };
 };
 
@@ -179,7 +224,7 @@ const describeOfferThere = (offer: Offer, itemNames: Names["items"]): LinkedLine
   const saving = describeSaving(savingOf(offer));
 
   return {
-    ...recipeOf(offer, itemNames),
+    ...recipeOf([offer], itemNames),
     suffix: ` · **${formatPrice(offer.deal.price)}${discount === undefined ? "" : describeChange(discount)}**${saving && ` (${saving})`}`,
   };
 };
@@ -203,8 +248,9 @@ export const createReporter = (names: Names, characters: readonly AccountCharact
 
   return {
     /**
-     * Every watched item at its cheapest price, one section per profession, the more important
-     * first and the best deals within them. The `fresh` listings, the reason it is sent, are marked new.
+     * Every watched item at its cheapest auction houses, one section per profession, the more
+     * important first and the best deals within them. The `fresh` listings, the reason it is sent,
+     * are marked new.
      */
     prices: (
       listings: readonly Listing[],
@@ -218,20 +264,18 @@ export const createReporter = (names: Names, characters: readonly AccountCharact
       const offers = listings.map((deal) =>
         offerOf(deal, marketOf.get(deal.itemId), freshItems.has(deal.itemId)),
       );
-      const cheapest = groupsOf(offers, ({ deal }) => deal.itemId).map((itemOffers) =>
-        itemOffers.reduce((best, offer) => (cheaperFirst(offer, best) < 0 ? offer : best)),
-      );
+      const items = groupsOf(offers, ({ deal }) => deal.itemId).map(bestOffersOf);
       const byGroup = [
-        ...Map.groupBy(cheapest, ({ market }) => market?.item.group ?? NO_GROUP),
+        ...Map.groupBy(items, ([{ market }]) => market?.item.group ?? NO_GROUP),
       ].toSorted(([a], [b]) => a.localeCompare(b));
 
       return (detail) => ({
-        title: `🔔 ${freshItems.size} new · ${plural(cheapest.length, "item")}`,
-        sections: byGroup.map(([group, groupOffers]) => ({
+        title: `🔔 ${freshItems.size} new · ${plural(items.length, "item")}`,
+        sections: byGroup.map(([group, groupItems]) => ({
           heading: group,
-          lines: groupOffers
-            .toSorted(moreImportantFirst)
-            .map((offer) => describeOffer(offer, names.items, detail)),
+          lines: groupItems
+            .toSorted(([a], [b]) => moreImportantFirst(a, b))
+            .map((itemOffers) => describeItem(itemOffers, names.items, detail)),
         })),
         footer: CREDIT,
       });

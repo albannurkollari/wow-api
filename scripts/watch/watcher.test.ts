@@ -49,9 +49,11 @@ const setup = (watchlist: WatchedItem[] = [WATCHED.spellthread]) => {
     ) => Promise<void>
   >(async () => {});
   const history = {
-    recordedLowsOf: vi.fn<PriceHistory["recordedLowsOf"]>((itemId) =>
-      Array(MIN_RECORDED_LOWS).fill(USUAL_PRICES.get(itemId)),
-    ),
+    // An item with no usual price here has no recorded lows, so its listings set its usual price.
+    recordedLowsOf: vi.fn<PriceHistory["recordedLowsOf"]>((itemId) => {
+      const usual = USUAL_PRICES.get(itemId);
+      return usual === undefined ? [] : Array(MIN_RECORDED_LOWS).fill(usual);
+    }),
     record: vi.fn<PriceHistory["record"]>(async () => {}),
   };
   const watcher = createAuctionWatcher({
@@ -90,7 +92,12 @@ describe("createAuctionWatcher", () => {
               text: "Sunfire Silk Spellthread",
               url: SPELLTHREAD_URL,
               prefix: "🆕 🔥🔥",
-              suffix: " · Blackrock · **2,001g −93%** (M: 30k, L: 30k)",
+              suffix: " (M: 30k, L: 30k)",
+              details: [
+                "**where:** Blackrock → Dentarg",
+                "**price:** 2,001g → 25k",
+                "**cheaper by:** 93% → 16%",
+              ],
             },
           ],
         },
@@ -219,7 +226,8 @@ describe("createAuctionWatcher", () => {
         text: "Sunfire Silk Spellthread",
         url: SPELLTHREAD_URL,
         prefix: "🆕 🔥🔥",
-        suffix: " · Blackrock · **1,500g −95%** (M: 30k, L: 30k)",
+        suffix: " (M: 30k, L: 30k)",
+        details: ["**where:** Blackrock", "**price:** 1,500g", "**cheaper by:** 95%"],
       },
     ]);
   });
@@ -237,7 +245,8 @@ describe("createAuctionWatcher", () => {
         prefix: "🆕",
         text: "Sunfire Silk Spellthread",
         url: SPELLTHREAD_URL,
-        suffix: " · Blackrock · **33k +10%**",
+        suffix: " (M: 30k)",
+        details: ["**where:** Blackrock", "**price:** 33k", "**cheaper by:** −10%"],
       },
     ]);
   });
@@ -280,7 +289,8 @@ describe("createAuctionWatcher", () => {
                 text: "Item 5",
                 url: "https://www.wowhead.com/item=5",
                 // Its only listing is its usual price.
-                suffix: " · Blackrock · **300g ±0%**",
+                suffix: " (M: 300g)",
+                details: ["**where:** Blackrock", "**price:** 300g", "**cheaper by:** 0%"],
               },
             ],
           },
@@ -343,7 +353,8 @@ describe("createAuctionWatcher", () => {
             prefix: "🆕",
             text: "Mycobloom",
             url: "https://www.wowhead.com/item=210796",
-            suffix: " · the commodity market · **12g −40%** (M: 20g, L: 20g)",
+            suffix: " (M: 20g, L: 20g)",
+            details: ["**where:** the commodity market", "**price:** 12g", "**cheaper by:** 40%"],
           },
         ],
       }),

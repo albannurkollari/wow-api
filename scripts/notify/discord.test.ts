@@ -48,6 +48,30 @@ describe("createDiscordNotifier", () => {
     );
   });
 
+  it("indents a line's details under it, each on a row of its own", async () => {
+    const { notifier, sentBody } = setup();
+
+    await notifier.send({
+      title: "Title",
+      sections: [
+        {
+          lines: [
+            {
+              text: "Item",
+              url: "https://www.wowhead.com/item=1",
+              suffix: " (M: 5g)",
+              details: ["**where:** A → B", "**price:** 4g → 5g"],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(sentBody().embeds[0].description).toBe(
+      "• [Item](https://www.wowhead.com/item=1) (M: 5g)\n   **where:** A → B\n   **price:** 4g → 5g",
+    );
+  });
+
   it("puts every section in one message under its bold heading", async () => {
     const { notifier, fetch, sentBody } = setup();
 

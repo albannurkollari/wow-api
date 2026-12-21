@@ -45,10 +45,10 @@ It stays far inside the API limits, see [docs/blizzard-api-limits.md](docs/blizz
      Use it for recipes that are easy to get anyway, such as PvP recipes sold for Honor, and for
      commodities, whose cheapest listing changes nearly every hour.
 
-   Each report lists every watched item at its cheapest price, with how far it is under (−) or
-   over (+) its usual price; 🆕 marks the ones that sent it. Within each profession, the more
-   important come first, then the most gold saved against the usual price; among those over it,
-   the least over.
+   Each report lists every watched item at its three cheapest auction houses, so when the
+   cheapest has sold since the snapshot, the next is already there. 🆕 marks the items that sent
+   it. Within each profession, the more important come first, then the most gold saved against
+   the usual price; among those over it, the least over.
 2. Add to `.env.local`:
 
    | Variable                | Default          | Purpose                                     |
@@ -129,15 +129,28 @@ In your server, open the channel's settings → Integrations → Webhooks → Ne
 into `DISCORD_WEBHOOK_URL`, and set `NOTIFIERS=console,discord`. For phone push notifications, set
 that channel's notifications to "All Messages" in the Discord app.
 
-Each listing on an auction house where one of your characters from `pnpm wow-login` can buy
-names your highest one there after the realm, such as `Shadowsong 🏠 Ahbustersong 10`, whichever
-realm of the connected realm listed it. At one price, such a realm wins over one where you'd need a
-new character. The watcher reads `account.json` when it starts, so restart it after a new login.
+Each item takes a few short rows, the same places in the same order on each, to read on a phone:
 
-Each snapshot's new listings arrive as one message, a section per profession, at thin detail: item,
-realm and price. A second message follows only when Discord's length limit is reached. The
-console tells the same report at `REPORT_DETAIL`: `normal` adds the 🔥 marks and the usual
-price, `verbose` also the lowest recorded price.
+```text
+• 🆕 Resplendent Highborne Statue (M: 80k)
+   where: Blackmoore → Shadowsong → Kazzak
+   price: 7,500g → 85k → 90k
+   cheaper by: 91% → −6% → −12%
+   chars: — → Ahbustersong 10 → —
+```
+
+The recipe links to Wowhead, with its usual price (M). `cheaper by` is each price against it,
+negative when over. `chars` names your highest character from `pnpm wow-login` on each auction
+house's connected realm, with how many more you have there; the realm in `where` is that
+character's, whichever realm of the connected realm listed it. At one price, such a realm comes
+before one where you'd need a new character. The row is left out where you have no one, and so is
+`cheaper by` while an item has no usual price. The watcher reads `account.json` when it starts,
+so restart it after a new login.
+
+Each snapshot's new listings arrive as one message, a section per profession, at thin detail. A
+second message follows only when Discord's length limit is reached. The console tells the same
+report at `REPORT_DETAIL`: `normal` adds the 🔥 marks, `verbose` also the lowest recorded
+price (L).
 
 ### Where to buy
 
