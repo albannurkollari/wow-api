@@ -78,10 +78,11 @@ const MIXED_DEALS = [
 ];
 
 const SPELLTHREAD_URL = wowheadUrl(ITEMS.spellthread);
-const where = (...places: string[]) => `**where:** ${places.join(" → ")}`;
-const price = (...prices: string[]) => `**price:** ${prices.join(" → ")}`;
-const cheaperBy = (...cuts: string[]) => `**cheaper by:** ${cuts.join(" → ")}`;
-const chars = (...names: string[]) => `**chars:** ${names.join(" → ")}`;
+const DIVIDER = "─".repeat(24);
+const where = (...places: string[]) => `**where:** ${places.join(" | ")}`;
+const price = (...prices: string[]) => `**price:** ${prices.join(" | ")}`;
+const cheaperBy = (...cuts: string[]) => `**cheaper by:** ${cuts.join(" | ")}`;
+const chars = (...names: string[]) => `**chars:** ${names.join(" | ")}`;
 
 describe("createReporter().prices", () => {
   it("tells each item's place, price, cut and the player's character there on rows of their own", () => {
@@ -96,7 +97,7 @@ describe("createReporter().prices", () => {
         text: "Sunfire Silk Spellthread",
         url: SPELLTHREAD_URL,
         suffix: " (M: 6,000g)",
-        details: [where("Dentarg"), price("3,000g"), cheaperBy("50%"), chars("Main 60 +1")],
+        details: [where("Dentarg"), price("3,000g"), cheaperBy("−50%"), chars("Main +1")],
       },
     ]);
   });
@@ -121,7 +122,7 @@ describe("createReporter().prices", () => {
     expect((line as LinkedLine).details).toEqual([
       where("Blackrock", "Dentarg", "Гордунни (Gordunni)"),
       price("1,900g", "2,500g", "6,600g"),
-      cheaperBy("68%", "58%", "−10%"),
+      cheaperBy("−68%", "−58%", "+10%"),
     ]);
   });
 
@@ -149,8 +150,8 @@ describe("createReporter().prices", () => {
     expect((report?.sections[0]?.lines[0] as LinkedLine | undefined)?.details).toEqual([
       where("Dentarg", "Blackrock"),
       price("3,000g", "3,000g"),
-      cheaperBy("50%", "50%"),
-      chars("Main 60 +1", "—"),
+      cheaperBy("−50%", "−50%"),
+      chars("Main +1", "❓"),
     ]);
   });
 
@@ -164,7 +165,7 @@ describe("createReporter().prices", () => {
     expect((report?.sections[0]?.lines[0] as LinkedLine | undefined)?.details).toEqual([
       where("the commodity market"),
       price("12g"),
-      cheaperBy("40%"),
+      cheaperBy("−40%"),
     ]);
   });
 
@@ -194,17 +195,19 @@ describe("createReporter().prices", () => {
       sections: [
         {
           heading: "Herbalism",
+          divider: DIVIDER,
           lines: [
             {
               text: "Mycobloom",
               url: wowheadUrl(ITEMS.mycobloom),
               suffix: " (M: 20g)",
-              details: [where("the commodity market"), price("12g"), cheaperBy("40%")],
+              details: [where("the commodity market"), price("12g"), cheaperBy("−40%")],
             },
           ],
         },
         {
           heading: "Tailoring",
+          divider: DIVIDER,
           lines: [
             {
               prefix: "🔥",
@@ -214,7 +217,7 @@ describe("createReporter().prices", () => {
               details: [
                 where("Blackrock", "Dentarg"),
                 price("2,001g", "2,500g"),
-                cheaperBy("66%", "58%"),
+                cheaperBy("−66%", "−58%"),
               ],
             },
             {
@@ -225,7 +228,7 @@ describe("createReporter().prices", () => {
               details: [
                 where("Blackrock", "Dentarg"),
                 price("90g", "100g"),
-                cheaperBy("77%", "75%"),
+                cheaperBy("−77%", "−75%"),
               ],
             },
           ],
@@ -320,9 +323,9 @@ describe("createReporter().prices", () => {
   });
 
   it.each([
-    [6600, "−10%"],
-    [6000, "0%"],
-  ])("tells a hunted recipe at %ig, against a usual 6,000g, as %s cheaper", (gold, cut) => {
+    [6600, "+10%"],
+    [6000, "±0%"],
+  ])("tells a hunted recipe at %ig, against a usual 6,000g, as %s", (gold, cut) => {
     const [line] = firstLines([buildListing({ price: gold })], { detail: "thin" });
 
     expect((line as LinkedLine).details).toContain(cheaperBy(cut));
@@ -336,7 +339,7 @@ describe("createReporter().prices", () => {
     expect(line).toEqual(
       expect.objectContaining({
         suffix: " (M: 113.4k, L: 25k)",
-        details: [where("Blackrock"), price("42k"), cheaperBy("62%")],
+        details: [where("Blackrock"), price("42k"), cheaperBy("−62%")],
       }),
     );
   });
@@ -361,6 +364,7 @@ describe("createReporter().prices", () => {
       sections: [
         {
           heading: "Other",
+          divider: DIVIDER,
           lines: [
             {
               text: "Item 1",
@@ -450,7 +454,7 @@ describe("createReporter().whereToBuy", () => {
     )("normal").sections;
 
     expect(sections.map(({ heading }) => heading)).toEqual([
-      "🏠 Dentarg · Main 60 +1 · 1 recipe · 3,000g · saves 3,000g",
+      "🏠 Dentarg · Main +1 · 1 recipe · 3,000g · saves 3,000g",
     ]);
   });
 

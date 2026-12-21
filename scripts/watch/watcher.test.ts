@@ -87,6 +87,7 @@ describe("createAuctionWatcher", () => {
       sections: [
         {
           heading: "Other",
+          divider: "─".repeat(24),
           lines: [
             {
               text: "Sunfire Silk Spellthread",
@@ -94,9 +95,9 @@ describe("createAuctionWatcher", () => {
               prefix: "🆕 🔥🔥",
               suffix: " (M: 30k, L: 30k)",
               details: [
-                "**where:** Blackrock → Dentarg",
-                "**price:** 2,001g → 25k",
-                "**cheaper by:** 93% → 16%",
+                "**where:** Blackrock | Dentarg",
+                "**price:** 2,001g | 25k",
+                "**cheaper by:** −93% | −16%",
               ],
             },
           ],
@@ -227,7 +228,7 @@ describe("createAuctionWatcher", () => {
         url: SPELLTHREAD_URL,
         prefix: "🆕 🔥🔥",
         suffix: " (M: 30k, L: 30k)",
-        details: ["**where:** Blackrock", "**price:** 1,500g", "**cheaper by:** 95%"],
+        details: ["**where:** Blackrock", "**price:** 1,500g", "**cheaper by:** −95%"],
       },
     ]);
   });
@@ -246,7 +247,7 @@ describe("createAuctionWatcher", () => {
         text: "Sunfire Silk Spellthread",
         url: SPELLTHREAD_URL,
         suffix: " (M: 30k)",
-        details: ["**where:** Blackrock", "**price:** 33k", "**cheaper by:** −10%"],
+        details: ["**where:** Blackrock", "**price:** 33k", "**cheaper by:** +10%"],
       },
     ]);
   });
@@ -278,6 +279,7 @@ describe("createAuctionWatcher", () => {
         sections: [
           {
             heading: "Other",
+            divider: "─".repeat(24),
             lines: [
               expect.objectContaining({
                 bullet: "⭐",
@@ -290,7 +292,7 @@ describe("createAuctionWatcher", () => {
                 url: "https://www.wowhead.com/item=5",
                 // Its only listing is its usual price.
                 suffix: " (M: 300g)",
-                details: ["**where:** Blackrock", "**price:** 300g", "**cheaper by:** 0%"],
+                details: ["**where:** Blackrock", "**price:** 300g", "**cheaper by:** ±0%"],
               },
             ],
           },
@@ -354,7 +356,7 @@ describe("createAuctionWatcher", () => {
             text: "Mycobloom",
             url: "https://www.wowhead.com/item=210796",
             suffix: " (M: 20g, L: 20g)",
-            details: ["**where:** the commodity market", "**price:** 12g", "**cheaper by:** 40%"],
+            details: ["**where:** the commodity market", "**price:** 12g", "**cheaper by:** −40%"],
           },
         ],
       }),

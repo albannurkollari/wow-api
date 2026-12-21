@@ -79,6 +79,9 @@ describe("charactersOn and summarizeCharacters", () => {
     );
     expect(summarizeCharacters(charactersOn(["twisting-nether"], CHARACTERS))).toBe("Banimage 90");
     expect(summarizeCharacters([])).toBe("");
+    expect(
+      summarizeCharacters(charactersOn(["aszune", "shadowsong"], CHARACTERS), { level: false }),
+    ).toMatch(/^\S+ \+\d+$/);
   });
 });
 
