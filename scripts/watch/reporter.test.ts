@@ -77,8 +77,14 @@ const MIXED_DEALS = [
   }),
 ];
 
+const SPELLTHREAD_URL = wowheadUrl(ITEMS.spellthread);
+const where = (...places: string[]) => `**where:** ${places.join(" → ")}`;
+const price = (...prices: string[]) => `**price:** ${prices.join(" → ")}`;
+const cheaperBy = (...cuts: string[]) => `**cheaper by:** ${cuts.join(" → ")}`;
+const chars = (...names: string[]) => `**chars:** ${names.join(" → ")}`;
+
 describe("createReporter().prices", () => {
-  it("names the player's highest character who can buy there, after its realm", () => {
+  it("tells each item's place, price, cut and the player's character there on rows of their own", () => {
     const report = createReporter(NAMES, CHARACTERS).prices(
       [buildListing({ ...PLACES.dentargTarrenMill, price: 3000 })],
       MARKETS,
@@ -86,11 +92,51 @@ describe("createReporter().prices", () => {
     )?.("thin");
 
     expect(report?.sections[0]?.lines).toEqual([
-      expect.objectContaining({ suffix: " · Dentarg 🏠 Main 60 +1 · **3,000g −50%**" }),
+      {
+        text: "Sunfire Silk Spellthread",
+        url: SPELLTHREAD_URL,
+        suffix: " (M: 6,000g)",
+        details: [where("Dentarg"), price("3,000g"), cheaperBy("50%"), chars("Main 60 +1")],
+      },
     ]);
   });
 
-  it("picks, at one price, the auction house where a character of the player's can buy", () => {
+  it("names up to three auction houses, each at its cheapest, the cheapest first", () => {
+    const [line] = firstLines(
+      [
+        buildListing({ auctionId: 1, price: 2001 }),
+        buildListing({ auctionId: 2, price: 1900 }),
+        buildListing({ ...PLACES.dentargTarrenMill, auctionId: 3, price: 2500 }),
+        buildListing({
+          connectedRealmId: 3391,
+          realms: ["argent-dawn"],
+          auctionId: 4,
+          price: 9000,
+        }),
+        buildListing({ ...PLACES.gordunni, auctionId: 5, price: 6600 }),
+      ],
+      { detail: "thin" },
+    );
+
+    expect((line as LinkedLine).details).toEqual([
+      where("Blackrock", "Dentarg", "Гордунни (Gordunni)"),
+      price("1,900g", "2,500g", "6,600g"),
+      cheaperBy("68%", "58%", "−10%"),
+    ]);
+  });
+
+  it("leads with the Russian name when any of the places is Russian, where only it finds the recipe", () => {
+    const [line] = firstLines([
+      buildListing({ auctionId: 1, price: 1000 }),
+      buildListing({ ...PLACES.gordunni, auctionId: 2 }),
+    ]);
+
+    expect((line as LinkedLine).text).toBe(
+      "чародейская шелковая нить солнечного огня (Sunfire Silk Spellthread)",
+    );
+  });
+
+  it(`picks, at one price, the auction house where a character of the player's can buy`, () => {
     const report = createReporter(NAMES, CHARACTERS).prices(
       [
         buildListing({ auctionId: 1, price: 3000 }),
@@ -100,8 +146,11 @@ describe("createReporter().prices", () => {
       [],
     )?.("thin");
 
-    expect(report?.sections[0]?.lines).toEqual([
-      expect.objectContaining({ suffix: " · Dentarg 🏠 Main 60 +1 · **3,000g −50%**" }),
+    expect((report?.sections[0]?.lines[0] as LinkedLine | undefined)?.details).toEqual([
+      where("Dentarg", "Blackrock"),
+      price("3,000g", "3,000g"),
+      cheaperBy("50%", "50%"),
+      chars("Main 60 +1", "—"),
     ]);
   });
 
@@ -112,12 +161,14 @@ describe("createReporter().prices", () => {
       [],
     )?.("thin");
 
-    expect(report?.sections[0]?.lines).toEqual([
-      expect.objectContaining({ suffix: " · the commodity market · **12g −40%**" }),
+    expect((report?.sections[0]?.lines[0] as LinkedLine | undefined)?.details).toEqual([
+      where("the commodity market"),
+      price("12g"),
+      cheaperBy("40%"),
     ]);
   });
 
-  it("lists every item's cheapest price, not only the new ones, and marks the new", () => {
+  it(`lists every item's cheapest price, not only the new ones, and marks the new`, () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "thin", fresh: MIXED_DEALS.slice(0, 1) });
 
     expect(alert?.title).toBe("🔔 1 new · 3 items");
@@ -137,7 +188,7 @@ describe("createReporter().prices", () => {
     expect((line as LinkedLine).prefix).toBe("🆕 🔥🔥");
   });
 
-  it("tells every profession in one alert, each item at its cheapest place, the most gold saved first", () => {
+  it("tells every profession in one alert, the most gold saved first", () => {
     expect(reportDeals(MIXED_DEALS)).toEqual({
       title: "🔔 0 new · 3 items",
       sections: [
@@ -147,7 +198,8 @@ describe("createReporter().prices", () => {
             {
               text: "Mycobloom",
               url: wowheadUrl(ITEMS.mycobloom),
-              suffix: " · the commodity market · **12g −40%** (M: 20g)",
+              suffix: " (M: 20g)",
+              details: [where("the commodity market"), price("12g"), cheaperBy("40%")],
             },
           ],
         },
@@ -157,14 +209,24 @@ describe("createReporter().prices", () => {
             {
               prefix: "🔥",
               text: "Sunfire Silk Spellthread",
-              url: wowheadUrl(ITEMS.spellthread),
-              suffix: " · Blackrock · **2,001g −66%** (M: 6,000g, L: 1,800g)",
+              url: SPELLTHREAD_URL,
+              suffix: " (M: 6,000g, L: 1,800g)",
+              details: [
+                where("Blackrock", "Dentarg"),
+                price("2,001g", "2,500g"),
+                cheaperBy("66%", "58%"),
+              ],
             },
             {
               prefix: "🔥🔥",
               text: "Item 3",
               url: wowheadUrl(UNKNOWN_ITEM),
-              suffix: " · Blackrock · **90g −77%** (M: 400g)",
+              suffix: " (M: 400g)",
+              details: [
+                where("Blackrock", "Dentarg"),
+                price("90g", "100g"),
+                cheaperBy("77%", "75%"),
+              ],
             },
           ],
         },
@@ -173,30 +235,25 @@ describe("createReporter().prices", () => {
     });
   });
 
-  it("keeps each thin row to the item, its place and its price", () => {
+  it("leaves the marks and the lowest out at thin detail, but keeps the usual price", () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "thin" });
 
-    expect(alert?.sections.map(({ heading }) => heading)).toEqual(["Herbalism", "Tailoring"]);
     expect(alert?.sections[1]?.lines).toEqual([
-      {
-        text: "Sunfire Silk Spellthread",
-        url: wowheadUrl(ITEMS.spellthread),
-        suffix: " · Blackrock · **2,001g −66%**",
-      },
-      { text: "Item 3", url: wowheadUrl(UNKNOWN_ITEM), suffix: " · Blackrock · **90g −77%**" },
+      expect.objectContaining({ text: "Sunfire Silk Spellthread", suffix: " (M: 6,000g)" }),
+      expect.objectContaining({ text: "Item 3", suffix: " (M: 400g)" }),
+    ]);
+    expect(alert?.sections[1]?.lines).toEqual([
+      expect.not.objectContaining({ prefix: expect.anything() }),
+      expect.not.objectContaining({ prefix: expect.anything() }),
     ]);
   });
 
-  it("adds the marks and the usual price at normal detail, but not the lowest", () => {
+  it("adds the marks at normal detail, but not the lowest", () => {
     const alert = reportDeals(MIXED_DEALS, { detail: "normal" });
 
-    expect(alert?.sections.map(({ heading }) => heading)).toEqual(["Herbalism", "Tailoring"]);
-    expect(alert?.sections[1]?.lines[0]).toEqual({
-      prefix: "🔥",
-      text: "Sunfire Silk Spellthread",
-      url: wowheadUrl(ITEMS.spellthread),
-      suffix: " · Blackrock · **2,001g −66%** (M: 6,000g)",
-    });
+    expect(alert?.sections[1]?.lines[0]).toEqual(
+      expect.objectContaining({ prefix: "🔥", suffix: " (M: 6,000g)" }),
+    );
   });
 
   it.each([
@@ -263,47 +320,37 @@ describe("createReporter().prices", () => {
   });
 
   it.each([
-    [6600, "+10%"],
-    [6000, "±0%"],
-  ])("tells a hunted recipe at %ig, against a usual 6,000g, as %s", (price, change) => {
-    const [line] = firstLines([buildListing({ price })], { detail: "thin" });
+    [6600, "−10%"],
+    [6000, "0%"],
+  ])("tells a hunted recipe at %ig, against a usual 6,000g, as %s cheaper", (gold, cut) => {
+    const [line] = firstLines([buildListing({ price: gold })], { detail: "thin" });
 
-    expect((line as LinkedLine).suffix).toBe(
-      ` · Blackrock · **${price.toLocaleString("en-GB")}g ${change}**`,
-    );
+    expect((line as LinkedLine).details).toContain(cheaperBy(cut));
   });
 
   it("writes 10,000g and over in thousands", () => {
-    const lines = firstLines([buildListing({ itemId: UNKNOWN_ITEM, price: 42_000.42 })], {
+    const [line] = firstLines([buildListing({ itemId: UNKNOWN_ITEM, price: 42_000.42 })], {
       markets: [marketOf(TAILORING_ITEM, 113_424.7, 25_000.01)],
     });
 
-    expect(lines).toEqual([
-      expect.objectContaining({ suffix: " · Blackrock · **42k −62%** (M: 113.4k, L: 25k)" }),
-    ]);
+    expect(line).toEqual(
+      expect.objectContaining({
+        suffix: " (M: 113.4k, L: 25k)",
+        details: [where("Blackrock"), price("42k"), cheaperBy("62%")],
+      }),
+    );
   });
 
-  it("prefers a non-Russian realm when the price is the same", () => {
-    const alert = reportDeals([
+  it("puts a non-Russian realm first when the price is the same", () => {
+    const [line] = firstLines([
       buildListing({ ...PLACES.gordunni, auctionId: 1, price: 2000 }),
       buildListing({ auctionId: 2, price: 2000 }),
     ]);
 
-    expect(alert?.sections[0]?.lines).toEqual([
-      expect.objectContaining({ suffix: " · Blackrock · **2,000g −66%** (M: 6,000g, L: 1,800g)" }),
-    ]);
+    expect((line as LinkedLine).details?.[0]).toBe(where("Blackrock", "Гордунни (Gordunni)"));
   });
 
-  it("names a Russian realm, and the recipe sold there, in Cyrillic, as the game shows them", () => {
-    expect(firstLines([buildListing({ ...PLACES.gordunni })])).toEqual([
-      expect.objectContaining({
-        text: "чародейская шелковая нить солнечного огня (Sunfire Silk Spellthread)",
-        suffix: " · Гордунни (Gordunni) · **2,001g −66%** (M: 6,000g, L: 1,800g)",
-      }),
-    ]);
-  });
-
-  it("falls back to the item ID, the realm slug and no usual price for what it doesn't know", () => {
+  it(`falls back to the item ID, the realm slug and no usual price for what it doesn't know`, () => {
     const alert = reportDeals(
       [buildListing({ connectedRealmId: 3391, realms: ["argent-dawn"], itemId: 1 })],
       { markets: [], names: { items: new Map(), realms: new Map() } },
@@ -314,14 +361,20 @@ describe("createReporter().prices", () => {
       sections: [
         {
           heading: "Other",
-          lines: [{ text: "Item 1", url: wowheadUrl(1), suffix: " · Argent Dawn · **2,001g**" }],
+          lines: [
+            {
+              text: "Item 1",
+              url: wowheadUrl(1),
+              details: [where("Argent Dawn"), price("2,001g")],
+            },
+          ],
         },
       ],
       footer: CREDIT,
     });
   });
 
-  it("lists every listing, however many", () => {
+  it("lists every item, however many", () => {
     const deals = Array.from({ length: 23 }, (_, index) =>
       buildListing({ auctionId: index, itemId: index + 1 }),
     );
