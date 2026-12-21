@@ -133,17 +133,20 @@ Each item takes a few short rows, the same places in the same order on each, to 
 
 ```text
 • 🆕 Resplendent Highborne Statue (M: 80k)
-   where: Blackmoore → Shadowsong → Kazzak
-   price: 7,500g → 85k → 90k
-   cheaper by: 91% → −6% → −12%
-   chars: — → Ahbustersong 10 → —
+   where: Blackmoore | Shadowsong | Kazzak
+   price: 7,500g | 85k | 90k
+   cheaper by: −91% | +6% | +12%
+   chars: ❓ | Ahbustersong | ❓
+────────────────────────
+• Sunfire Silk Spellthread (M: 50k)
+   …
 ```
 
-The recipe links to Wowhead, with its usual price (M). `cheaper by` is each price against it,
-negative when over. `chars` names your highest character from `pnpm wow-login` on each auction
-house's connected realm, with how many more you have there; the realm in `where` is that
+The recipe links to Wowhead, with its usual price (M), and a line divides one item from the next.
+`cheaper by` is each price against it, − under and + over. `chars` names your highest character
+from `pnpm wow-login` on each auction house's connected realm, with how many more you have there; the realm in `where` is that
 character's, whichever realm of the connected realm listed it. At one price, such a realm comes
-before one where you'd need a new character. The row is left out where you have no one, and so is
+before one where you'd need a new character. ❓ marks a place where you have no one; the row is left out where you have no one at all, and so is
 `cheaper by` while an item has no usual price. The watcher reads `account.json` when it starts,
 so restart it after a new login.
 

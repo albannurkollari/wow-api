@@ -31,9 +31,16 @@ export const highestFirst = (a: AccountCharacter, b: AccountCharacter) =>
 export const charactersOn = (realms: readonly string[], characters: readonly AccountCharacter[]) =>
   characters.filter(({ realm }) => realms.includes(realm)).toSorted(highestFirst);
 
-/** The highest of them, and how many more: "Banidruid 90 +12". */
-export const summarizeCharacters = ([highest, ...others]: readonly AccountCharacter[]) =>
-  highest ? `${highest.name} ${highest.level}${others.length ? ` +${others.length}` : ""}` : "";
+/** The highest of them, and how many more: "Banidruid 90 +12", or without the level "Banidruid +12". */
+export const summarizeCharacters = (
+  [highest, ...others]: readonly AccountCharacter[],
+  { level = true }: { level?: boolean } = {},
+) =>
+  highest
+    ? [highest.name, level && highest.level, others.length && `+${others.length}`]
+        .filter(Boolean)
+        .join(" ")
+    : "";
 
 /** Low enough that deleting one costs next to nothing. */
 const SPARE_LEVEL = 10;

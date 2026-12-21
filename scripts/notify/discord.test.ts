@@ -72,6 +72,17 @@ describe("createDiscordNotifier", () => {
     );
   });
 
+  it("puts a section's divider between its lines, not after its heading or last line", async () => {
+    const { notifier, sentBody } = setup();
+
+    await notifier.send({
+      title: "Title",
+      sections: [{ heading: "Tailoring", divider: "───", lines: ["one", "two", "three"] }],
+    });
+
+    expect(sentBody().embeds[0].description).toBe("**Tailoring**\n• one\n───\n• two\n───\n• three");
+  });
+
   it("puts every section in one message under its bold heading", async () => {
     const { notifier, fetch, sentBody } = setup();
 

@@ -23,9 +23,12 @@ const toRow = (line: Line, renderLink: RenderLink) => {
   ].join(ROW_SEPARATOR);
 };
 
-const toRows = ({ heading, lines }: Section, renderLink: RenderLink) => [
+const toRows = ({ heading, lines, divider }: Section, renderLink: RenderLink) => [
   ...(heading ? [`**${heading}**`] : []),
-  ...lines.map((line) => toRow(line, renderLink)),
+  ...lines.flatMap((line, index) => [
+    ...(divider && index ? [divider] : []),
+    toRow(line, renderLink),
+  ]),
 ];
 
 /** The column names over a rule, and each row as its lines, every column padded to line up. */

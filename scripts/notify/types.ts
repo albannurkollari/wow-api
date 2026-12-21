@@ -18,7 +18,13 @@ export type Line = string | LinkedLine;
 /** Cells lined up under their column names; a cell may span lines, such as a wrapped list. */
 export type Table = { columns: string[]; rows: string[][] };
 
-export type Section = { heading?: string; lines: Line[]; table?: Table };
+export type Section = {
+  heading?: string;
+  lines: Line[];
+  /** A row between lines, to tell where one ends and the next begins. */
+  divider?: string;
+  table?: Table;
+};
 
 export type Alert = {
   title: string;

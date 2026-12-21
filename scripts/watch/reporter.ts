@@ -144,7 +144,7 @@ const NEW_MARK = "🆕";
 
 // Hunted recipes are reported at any price, so a listing may be over its usual price too.
 const describeChange = (discount: number) =>
-  discount > 0 ? ` −${discount}%` : discount < 0 ? ` +${-discount}%` : " ±0%";
+  discount > 0 ? `−${discount}%` : discount < 0 ? `+${-discount}%` : "±0%";
 
 // The bullet, the recipe and its link, the same in every report. Russian leads if any of the
 // places is Russian, where only that name finds it.
@@ -161,15 +161,18 @@ const recipeOf = (offers: Offers, itemNames: Names["items"]) => {
   };
 };
 
-const ARROW = " → ";
-const NOBODY = "—";
+const SEPARATOR = " | ";
+// Stands out more than a dash where the player has no one.
+const NOBODY = "❓";
+// Between items, so each one's rows read as one block.
+const DIVIDER = "─".repeat(24);
+// Buying needs no level, only someone on the realm.
+const buyersOf = (buyers: readonly AccountCharacter[]) =>
+  buyers.length ? summarizeCharacters(buyers, { level: false }) : NOBODY;
 
 // Each fact a row of its own, the places in the same order on each, so a phone can read it.
 const labelled = (label: string, values: readonly string[]) =>
-  `**${label}:** ${values.join(ARROW)}`;
-
-// Hunted recipes are reported at any price, so a place may be over the usual price: a negative cut.
-const describeCut = (discount: number) => `${discount < 0 ? "−" : ""}${Math.abs(discount)}%`;
+  `**${label}:** ${values.join(SEPARATOR)}`;
 
 const describeItem = (offers: Offers, itemNames: Names["items"], detail: Detail): LinkedLine => {
   const [best] = offers;
@@ -192,13 +195,13 @@ const describeItem = (offers: Offers, itemNames: Names["items"], detail: Detail)
       "price",
       offers.map(({ deal }) => formatPrice(deal.price)),
     ),
-    ...(discounts.length ? [labelled("cheaper by", discounts.map(describeCut))] : []),
+    ...(discounts.length ? [labelled("cheaper by", discounts.map(describeChange))] : []),
     // Only where someone of the player's can buy; the commodity market needs no one.
     ...(offers.some(({ buyers }) => buyers.length)
       ? [
           labelled(
             "chars",
-            offers.map(({ buyers }) => (buyers.length ? summarizeCharacters(buyers) : NOBODY)),
+            offers.map(({ buyers }) => buyersOf(buyers)),
           ),
         ]
       : []),
@@ -225,7 +228,7 @@ const describeOfferThere = (offer: Offer, itemNames: Names["items"]): LinkedLine
 
   return {
     ...recipeOf([offer], itemNames),
-    suffix: ` · **${formatPrice(offer.deal.price)}${discount === undefined ? "" : describeChange(discount)}**${saving && ` (${saving})`}`,
+    suffix: ` · **${formatPrice(offer.deal.price)}${discount === undefined ? "" : ` ${describeChange(discount)}`}**${saving && ` (${saving})`}`,
   };
 };
 
@@ -273,6 +276,7 @@ export const createReporter = (names: Names, characters: readonly AccountCharact
         title: `🔔 ${freshItems.size} new · ${plural(items.length, "item")}`,
         sections: byGroup.map(([group, groupItems]) => ({
           heading: group,
+          divider: DIVIDER,
           lines: groupItems
             .toSorted(([a], [b]) => moreImportantFirst(a, b))
             .map((itemOffers) => describeItem(itemOffers, names.items, detail)),
@@ -312,7 +316,7 @@ export const createReporter = (names: Names, characters: readonly AccountCharact
           return {
             heading: [
               offer.buyers.length
-                ? `🏠 ${offer.place.name} · ${summarizeCharacters(offer.buyers)}`
+                ? `🏠 ${offer.place.name} · ${buyersOf(offer.buyers)}`
                 : offer.place.name,
               plural(placeOffers.length, "recipe"),
               formatPrice(sumOf(placeOffers, priceOf)),
